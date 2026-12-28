@@ -5,6 +5,10 @@ Independent research into a **2.39:1 Movie Mode on the Fujifilm X-H1**, based on
 > **Hardware warning**  
 > On one X-H1, two different SD builds (R4 and R6) booted and then locked up with the recording timer around **00:02**. The owner reported normal operation again with stock 2.15. The cause is unresolved. Keep these experiments off your camera. There is no supported hardware release or permanent firmware update here.
 
+[Build and replay](docs/build.md) · [Investigate the freeze](docs/findings.md) · [Measured results](evidence/runs/) · [Contribute](CONTRIBUTING.md)
+
+![Emulated X-H1 Movie Mode with the 2.39:1, 59.94P, 50Mbps row selected](evidence/screens/r6-mode.png)
+
 ## What works so far
 
 | Experiment | Result | Where |
@@ -16,6 +20,22 @@ Independent research into a **2.39:1 Movie Mode on the Fujifilm X-H1**, based on
 | AF-C and eye tracking | Early modeling and tether observations. No verified improvement to the camera's autofocus | Separate experiments |
 
 The simulated write error is different from the complete hardware lockup. Our virtual camera starts the 2.15 application with prepared state. It skips the physical boot ROM, uses a modeled sensor and a software H.264 encoder, and writes to a virtual FAT volume. A passing movie test cannot prove that a physical sensor, processor, card or thermal system will keep up.
+
+## Start here
+
+Run both checks from a clone with Python 3.10 or later. They use only the standard library and the published measurements.
+
+```sh
+python3 -B tools/verify.py
+python3 -B -m unittest discover -s tests
+```
+
+* [R6 application source](firmware/r6/) contains the fractional-rate experiment. It is withdrawn from hardware use.
+* [24p control](firmware/r7/) keeps the original DCI sensor timing. [Smaller 59.94p control](firmware/compact/) tests a lower pixel rate. Both are for offline investigation.
+* [Emulator](emulator/) contains the patch, board runners, exact source revision and repeatable input scenarios. [Tools](tools/) contains the recorder and MOV checks.
+* [Earlier research](research/) preserves the AF, USB and movie prototypes. Some archived probes can control hardware. They are outside the verification workflow.
+
+No Fujifilm firmware, ready-to-boot files or updater is distributed. Keep camera inputs local. See [source attribution](NOTICE.md).
 
 ## Help investigate
 

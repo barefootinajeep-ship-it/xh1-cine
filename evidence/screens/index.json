@@ -1,0 +1,68 @@
+{
+  "cancel.png": {
+    "index": 5,
+    "rgba_sha256": "327bd4b4ed8c2797938a91456cbce17bca91a63a1568c6e91c0c66395294e3a3",
+    "run": "rc6photo",
+    "sha256": "30d5f745d07d42981bc8ba7e398b46dc57c0202acb66d2527d1dd35e7264f4ff"
+  },
+  "confirmed-stock.png": {
+    "index": 22,
+    "rgba_sha256": "327bd4b4ed8c2797938a91456cbce17bca91a63a1568c6e91c0c66395294e3a3",
+    "run": "rc6photo",
+    "sha256": "30d5f745d07d42981bc8ba7e398b46dc57c0202acb66d2527d1dd35e7264f4ff"
+  },
+  "preview.png": {
+    "index": 4,
+    "rgba_sha256": "28d58c62159a701f76295768474ea32fec7c60fd632c63cdd700820fc64b337c",
+    "run": "rc6photo",
+    "sha256": "cd77080b2cb9a40d8bc56a3b484041872effb9017a52d6293e1401f6eef45cf0"
+  },
+  "r6-error.png": {
+    "index": 11,
+    "rgba_sha256": "30272c8d3c2537ae9bfd4fb143a1e6a824b248f75b114da705f746f920b78587",
+    "run": "rc6load",
+    "sha256": "0c249ef17ba9e2cdcbfda08d7ce030a6ca30ffe616d426056b575a9ac1ca562e"
+  },
+  "r6-idle.png": {
+    "index": 12,
+    "rgba_sha256": "97c9de5b7b470ed897b2f89c2a2120db1263fcd90ab5d5379373fc9ac4289b74",
+    "run": "rc6load",
+    "sha256": "22f6c21b45ef8040957f92bcfe61187ba7f02022fa285c093d438ffc3acede1f"
+  },
+  "r6-mode.png": {
+    "index": 2,
+    "rgba_sha256": "28d58c62159a701f76295768474ea32fec7c60fd632c63cdd700820fc64b337c",
+    "run": "rc6moving",
+    "sha256": "cd77080b2cb9a40d8bc56a3b484041872effb9017a52d6293e1401f6eef45cf0"
+  },
+  "r6-setting.png": {
+    "index": 3,
+    "rgba_sha256": "23519c42d3314e11c4ae7a5e3521a3f157c10e9fbecd6fe5ba2cdf6aa882b802",
+    "run": "rc6moving",
+    "sha256": "24b3391b862742f4e7405f021276e6fb468b7d6540bee36cb30e1b836b14ae75"
+  },
+  "r7-mode.png": {
+    "index": 2,
+    "rgba_sha256": "94604a782bbc01a590c896fdeb1a91e68d06b74724f320cb598949a605e06257",
+    "run": "native24",
+    "sha256": "6a002911a1793f990900e5dc31c4f5a1db66174f8e5b38051e9f9952722f822f"
+  },
+  "r7-setting.png": {
+    "index": 3,
+    "rgba_sha256": "d72ecfd29d0cdca30b04f53cf5c0dc9990a478adf67dd80d830019db20c0d096",
+    "run": "native24",
+    "sha256": "3afb43fbaa4050e161fd9946bb6739719e5d1b6ab508848b5419cb7189b5eded"
+  },
+  "small-mode.png": {
+    "index": 2,
+    "rgba_sha256": "80c5dde9a4ee6fe7ab87991da7e51a7a42b536ad45de4f950418734e0b339dcf",
+    "run": "smallrate",
+    "sha256": "27a77234c4b2bbcd76cfaac88a89ee25a31a5258afad3747c6c72c4ae08529d5"
+  },
+  "stock-dci.png": {
+    "index": 5,
+    "rgba_sha256": "a892b2a6b91fd1348807ee866b476148989c70a75177e66dc2db6e77421590cf",
+    "run": "dciback",
+    "sha256": "4e5ba1fb9f6c128357ce29705f7cc2f0c841b89e60194f9b32ad4c90d6e6da86"
+  }
+}

@@ -1,0 +1,206 @@
+{
+  "application": {
+    "buffers": 12,
+    "bytes_per_buffer": 17694720,
+    "examined_full_resolution_movie_windows": [
+      {
+        "active": 2976,
+        "first": 552,
+        "row": 34
+      },
+      {
+        "active": 2976,
+        "first": 552,
+        "row": 35
+      },
+      {
+        "active": 2976,
+        "first": 552,
+        "row": 36
+      },
+      {
+        "active": 3456,
+        "first": 312,
+        "row": 37
+      },
+      {
+        "active": 3456,
+        "first": 312,
+        "row": 38
+      },
+      {
+        "active": 3456,
+        "first": 312,
+        "row": 39
+      }
+    ],
+    "profile_counts": {
+      "20": 6,
+      "30": 9,
+      "32": 18,
+      "41": 36,
+      "42": 18,
+      "51": 30
+    },
+    "still_field": [
+      6000,
+      4000
+    ],
+    "stock_sha256": "fb00fe1ad3b76ed228fe949d2cf4479a9b6307ca7cbfd8829c6179cb28f063c0"
+  },
+  "output": [
+    {
+      "aspect": 1.896296,
+      "fits_avc_size_and_rate": {
+        "51": true,
+        "52": true
+      },
+      "fits_current_model_geometry": true,
+      "fps": "24",
+      "height": 2160,
+      "macroblocks_per_frame": 34560,
+      "macroblocks_per_second": 829440.0,
+      "megapixels_per_second": 212.3366,
+      "packed_bytes": 17694720,
+      "pitch_64_bytes": 8192,
+      "spare_bytes": 0,
+      "width": 4096
+    },
+    {
+      "aspect": 1.777778,
+      "fits_avc_size_and_rate": {
+        "51": true,
+        "52": true
+      },
+      "fits_current_model_geometry": true,
+      "fps": "30000/1001",
+      "height": 2160,
+      "macroblocks_per_frame": 32400,
+      "macroblocks_per_second": 971028.971,
+      "megapixels_per_second": 248.5834,
+      "packed_bytes": 16588800,
+      "pitch_64_bytes": 7680,
+      "spare_bytes": 1105920,
+      "width": 3840
+    },
+    {
+      "aspect": 2.39,
+      "fits_avc_size_and_rate": {
+        "51": false,
+        "52": true
+      },
+      "fits_current_model_geometry": true,
+      "fps": "60000/1001",
+      "height": 1600,
+      "macroblocks_per_frame": 23900,
+      "macroblocks_per_second": 1432567.433,
+      "megapixels_per_second": 366.7373,
+      "packed_bytes": 12236800,
+      "pitch_64_bytes": 7680,
+      "spare_bytes": 5457920,
+      "width": 3824
+    },
+    {
+      "aspect": 2.39,
+      "fits_avc_size_and_rate": {
+        "51": true,
+        "52": true
+      },
+      "fits_current_model_geometry": true,
+      "fps": "24",
+      "height": 1600,
+      "macroblocks_per_frame": 23900,
+      "macroblocks_per_second": 573600.0,
+      "megapixels_per_second": 146.8416,
+      "packed_bytes": 12236800,
+      "pitch_64_bytes": 7680,
+      "spare_bytes": 5457920,
+      "width": 3824
+    },
+    {
+      "aspect": 2.390244,
+      "fits_avc_size_and_rate": {
+        "51": true,
+        "52": true
+      },
+      "fits_current_model_geometry": true,
+      "fps": "60000/1001",
+      "height": 1312,
+      "macroblocks_per_frame": 16072,
+      "macroblocks_per_second": 963356.643,
+      "megapixels_per_second": 246.6193,
+      "packed_bytes": 8228864,
+      "pitch_64_bytes": 6272,
+      "spare_bytes": 9465856,
+      "width": 3136
+    },
+    {
+      "aspect": 1.5,
+      "fits_avc_size_and_rate": {
+        "51": false,
+        "52": false
+      },
+      "fits_current_model_geometry": false,
+      "fps": "24",
+      "height": 2560,
+      "macroblocks_per_frame": 38400,
+      "macroblocks_per_second": 921600.0,
+      "megapixels_per_second": 235.9296,
+      "packed_bytes": 19660800,
+      "pitch_64_bytes": 7680,
+      "spare_bytes": -1966080,
+      "width": 3840
+    },
+    {
+      "aspect": 1.5,
+      "fits_avc_size_and_rate": {
+        "51": true,
+        "52": true
+      },
+      "fits_current_model_geometry": false,
+      "fps": "24",
+      "height": 2496,
+      "macroblocks_per_frame": 36504,
+      "macroblocks_per_second": 876096.0,
+      "megapixels_per_second": 224.2806,
+      "packed_bytes": 18690048,
+      "pitch_64_bytes": 7488,
+      "spare_bytes": -995328,
+      "width": 3744
+    },
+    {
+      "aspect": 1.5,
+      "fits_avc_size_and_rate": {
+        "51": true,
+        "52": true
+      },
+      "fits_current_model_geometry": false,
+      "fps": "24",
+      "height": 2400,
+      "macroblocks_per_frame": 33750,
+      "macroblocks_per_second": 810000.0,
+      "megapixels_per_second": 207.36,
+      "packed_bytes": 17280000,
+      "pitch_64_bytes": 7232,
+      "spare_bytes": 414720,
+      "width": 3600
+    },
+    {
+      "aspect": 1.5,
+      "fits_avc_size_and_rate": {
+        "51": true,
+        "52": true
+      },
+      "fits_current_model_geometry": true,
+      "fps": "24",
+      "height": 2144,
+      "macroblocks_per_frame": 26934,
+      "macroblocks_per_second": 646416.0,
+      "megapixels_per_second": 165.4825,
+      "packed_bytes": 13790208,
+      "pitch_64_bytes": 6464,
+      "spare_bytes": 3904512,
+      "width": 3216
+    }
+  ]
+}

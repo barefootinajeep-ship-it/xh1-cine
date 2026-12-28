@@ -1,0 +1,933 @@
+{
+  "app": "3b5f1e5cf896012232b351e205841108afc39e90659fe833388b0d55703aec63",
+  "application_input": "virtual FAT",
+  "avc": {
+    "acks": {
+      "count": 180,
+      "first": 1885610370,
+      "last": 2046986119,
+      "max": 992214,
+      "mean_hz": 59.89747567337395,
+      "median": 899569,
+      "min": 875514
+    },
+    "drained": [
+      2141594698
+    ],
+    "gop": 60,
+    "height": 1600,
+    "level": 52,
+    "peak_outstanding": 3,
+    "rate": 59,
+    "rate_word": "0xc200",
+    "scale_2x": 120000,
+    "service_ticks": [
+      800102,
+      800114.0,
+      800957
+    ],
+    "starts": {
+      "count": 180,
+      "first": 1884810213,
+      "last": 2046186006,
+      "max": 992224,
+      "mean_hz": 59.89745934199685,
+      "median": 899569,
+      "min": 875354
+    },
+    "step": 1001,
+    "width": 3824
+  },
+  "board_hz": 54000000,
+  "boot_rom": false,
+  "card_path": "/DCIM/100_FUJI/DSCF0001.MOV",
+  "decoder": {
+    "bad_slow_steps": 0,
+    "bad_steps": 0,
+    "complete": true,
+    "decoded": 180,
+    "decoded_sizes": [
+      "3824x1600"
+    ],
+    "edge_errors": 0,
+    "edge_yuv": [
+      [
+        76,
+        85,
+        255
+      ],
+      [
+        29,
+        255,
+        107
+      ],
+      [
+        150,
+        44,
+        21
+      ],
+      [
+        226,
+        1,
+        149
+      ]
+    ],
+    "first": 0,
+    "last": 2.9863166666666667,
+    "luma_span": [
+      17,
+      243
+    ],
+    "marker_indices": [
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52
+    ],
+    "max_marker_width_error": 1,
+    "max_pts_step_error_s": 3.95516952522712e-16,
+    "monotonic": true,
+    "pts_mismatches_60000_1001": 0,
+    "reader_error": "",
+    "slow_indices": [
+      293,
+      294,
+      295,
+      296,
+      297,
+      298,
+      299,
+      300,
+      301,
+      302,
+      303,
+      304,
+      305,
+      306,
+      307,
+      308,
+      309,
+      310,
+      311,
+      312,
+      313,
+      314,
+      315,
+      316,
+      317,
+      318,
+      319,
+      320,
+      321,
+      322,
+      323,
+      324,
+      325,
+      326,
+      327,
+      328,
+      329,
+      330,
+      331,
+      332,
+      333,
+      334,
+      335,
+      336,
+      337,
+      338,
+      339,
+      340,
+      341,
+      342,
+      343,
+      344,
+      345,
+      346,
+      347,
+      348,
+      349,
+      350,
+      351,
+      352,
+      353,
+      354,
+      355,
+      356,
+      357,
+      358,
+      359,
+      360,
+      361,
+      362,
+      363,
+      364,
+      365,
+      366,
+      367,
+      368,
+      369,
+      370,
+      371,
+      372,
+      373,
+      374,
+      375,
+      376,
+      377,
+      378,
+      379,
+      380,
+      381,
+      382,
+      383,
+      384,
+      385,
+      386,
+      387,
+      388,
+      389,
+      390,
+      391,
+      392,
+      393,
+      394,
+      395,
+      396,
+      397,
+      398,
+      399,
+      400,
+      401,
+      402,
+      403,
+      404,
+      405,
+      406,
+      407,
+      408,
+      409,
+      410,
+      411,
+      412,
+      413,
+      414,
+      415,
+      416,
+      417,
+      418,
+      419,
+      420,
+      421,
+      422,
+      423,
+      424,
+      425,
+      426,
+      427,
+      428,
+      429,
+      430,
+      431,
+      432,
+      433,
+      434,
+      435,
+      436,
+      437,
+      438,
+      439,
+      440,
+      441,
+      442,
+      443,
+      444,
+      445,
+      446,
+      447,
+      448,
+      449,
+      450,
+      451,
+      452,
+      453,
+      454,
+      455,
+      456,
+      457,
+      458,
+      459,
+      460,
+      461,
+      462,
+      463,
+      464,
+      465,
+      466,
+      467,
+      468,
+      469,
+      470,
+      471,
+      472
+    ],
+    "status": 0,
+    "track_fps": 59.940059661865234,
+    "track_height": 1600,
+    "track_width": 3824,
+    "unique_luma": 180
+  },
+  "dma": {
+    "armed": [
+      1881984616
+    ],
+    "disarmed": [
+      2048006534
+    ],
+    "first_edge": 1882881000,
+    "height": 1600,
+    "irq_offset_ticks": [
+      48,
+      640
+    ],
+    "left": 1152,
+    "ready": {
+      "count": 183,
+      "first": 1883700774,
+      "last": 2047664570,
+      "max": 901487,
+      "mean_hz": 59.94006140233543,
+      "median": 900900.0,
+      "min": 900314
+    },
+    "scan_ticks": 819720,
+    "stride": 7648,
+    "top": 56,
+    "width": 3824
+  },
+  "lost_max": 0,
+  "movie": {
+    "bytes": 25264512,
+    "clock": {
+      "duration": 180180,
+      "scale": 60000,
+      "seconds": "3003/1000"
+    },
+    "non_overlapping_chunks": 9,
+    "sha256": "61cab93cc568283f95c06722ce67aa183f9131a5a0b93323ff83493d65d3fffe",
+    "tracks": {
+      "soun": {
+        "bits": 24,
+        "channels": 2,
+        "codec": "lpcm",
+        "duration": 144144,
+        "edits": [
+          [
+            180180,
+            0,
+            65536
+          ]
+        ],
+        "header_duration": 180180,
+        "samples": 144144,
+        "seconds": 3.003,
+        "silent": true,
+        "skew": "0",
+        "stts": [
+          [
+            144144,
+            1
+          ]
+        ],
+        "timescale": 48000
+      },
+      "tmcd": {
+        "continuous": true,
+        "duration": 180180,
+        "edits": [],
+        "first": 0,
+        "flags": 2,
+        "fps": 60,
+        "header_duration": 180180,
+        "last": 179,
+        "pictures_per_count": 1,
+        "samples": 180,
+        "seconds": 3.003,
+        "skew": "0",
+        "stts": [
+          [
+            180,
+            1001
+          ]
+        ],
+        "ticks_per_picture": 1001,
+        "timescale": 60000
+      },
+      "vide": {
+        "alignment_bytes": 5429,
+        "chunks": 3,
+        "duration": 180180,
+        "edits": [
+          [
+            180180,
+            0,
+            65536
+          ]
+        ],
+        "entry": [
+          3824,
+          1600
+        ],
+        "fps": "60000/1001",
+        "header_duration": 180180,
+        "idr_samples": [
+          1,
+          61,
+          121
+        ],
+        "initial_parameter_bytes": 22,
+        "mbps": 50.46805994005994,
+        "parameter_sets_sha256": "8720f18b50bfc55bfdaf8c301ca182d5d3bb33df404eb0b658ce9a7ebeca6420",
+        "samples": 180,
+        "seconds": 3.003,
+        "size_matches": 180,
+        "skew": "0",
+        "sps": {
+          "coded": [
+            3824,
+            1600
+          ],
+          "level": 52,
+          "profile": 66,
+          "progressive": true,
+          "timing": null,
+          "visible": [
+            3824,
+            1600
+          ],
+          "vui": false
+        },
+        "stts": [
+          [
+            180,
+            1001
+          ]
+        ],
+        "sync_matches": true,
+        "sync_samples": [
+          1,
+          61,
+          121
+        ],
+        "timescale": 60000,
+        "track": [
+          3824.0,
+          1600.0
+        ],
+        "window_frames": 60,
+        "window_mbps": [
+          51.38618181818182,
+          50.00618581418581,
+          50.01181218781219
+        ]
+      }
+    }
+  },
+  "observations": [
+    {
+      "board_ms": 33720,
+      "frame_limit": 0,
+      "lost": 0
+    },
+    {
+      "board_ms": 34520,
+      "frame_limit": 54000,
+      "lost": 0
+    },
+    {
+      "board_ms": 34770,
+      "frame_limit": 54000,
+      "lost": 0
+    },
+    {
+      "board_ms": 35020,
+      "frame_limit": 54000,
+      "lost": 0
+    },
+    {
+      "board_ms": 35270,
+      "frame_limit": 54000,
+      "lost": 0
+    },
+    {
+      "board_ms": 35520,
+      "frame_limit": 54000,
+      "lost": 0
+    },
+    {
+      "board_ms": 35770,
+      "frame_limit": 54000,
+      "lost": 0
+    },
+    {
+      "board_ms": 36020,
+      "frame_limit": 54000,
+      "lost": 0
+    },
+    {
+      "board_ms": 36270,
+      "frame_limit": 54000,
+      "lost": 0
+    },
+    {
+      "board_ms": 36520,
+      "frame_limit": 54000,
+      "lost": 0
+    },
+    {
+      "board_ms": 36770,
+      "frame_limit": 54000,
+      "lost": 0
+    },
+    {
+      "board_ms": 37020,
+      "frame_limit": 54000,
+      "lost": 0
+    },
+    {
+      "board_ms": 37270,
+      "frame_limit": 54000,
+      "lost": 0
+    },
+    {
+      "board_ms": 40760,
+      "frame_limit": 180,
+      "lost": 0
+    }
+  ],
+  "probes": [
+    {
+      "frames": 0,
+      "ms": 0,
+      "outstanding": 0,
+      "sd": 7215,
+      "stage": [
+        1,
+        1,
+        5,
+        2
+      ]
+    },
+    {
+      "frames": 0,
+      "ms": 800,
+      "outstanding": 0,
+      "sd": 7224,
+      "stage": [
+        2,
+        1,
+        3,
+        0
+      ]
+    },
+    {
+      "frames": 0,
+      "ms": 1050,
+      "outstanding": 0,
+      "sd": 7224,
+      "stage": [
+        2,
+        1,
+        3,
+        0
+      ]
+    },
+    {
+      "frames": 7,
+      "ms": 1300,
+      "outstanding": 2,
+      "sd": 7224,
+      "stage": [
+        2,
+        1,
+        5,
+        0
+      ]
+    },
+    {
+      "frames": 22,
+      "ms": 1550,
+      "outstanding": 2,
+      "sd": 7224,
+      "stage": [
+        2,
+        1,
+        5,
+        0
+      ]
+    },
+    {
+      "frames": 37,
+      "ms": 1800,
+      "outstanding": 2,
+      "sd": 7224,
+      "stage": [
+        2,
+        1,
+        5,
+        0
+      ]
+    },
+    {
+      "frames": 52,
+      "ms": 2050,
+      "outstanding": 2,
+      "sd": 7224,
+      "stage": [
+        2,
+        1,
+        5,
+        0
+      ]
+    },
+    {
+      "frames": 67,
+      "ms": 2300,
+      "outstanding": 2,
+      "sd": 7226,
+      "stage": [
+        2,
+        1,
+        5,
+        0
+      ]
+    },
+    {
+      "frames": 81,
+      "ms": 2550,
+      "outstanding": 3,
+      "sd": 7231,
+      "stage": [
+        2,
+        1,
+        5,
+        0
+      ]
+    },
+    {
+      "frames": 96,
+      "ms": 2800,
+      "outstanding": 3,
+      "sd": 7237,
+      "stage": [
+        2,
+        1,
+        5,
+        0
+      ]
+    },
+    {
+      "frames": 111,
+      "ms": 3050,
+      "outstanding": 3,
+      "sd": 7240,
+      "stage": [
+        2,
+        1,
+        5,
+        0
+      ]
+    },
+    {
+      "frames": 126,
+      "ms": 3300,
+      "outstanding": 3,
+      "sd": 7242,
+      "stage": [
+        2,
+        1,
+        5,
+        0
+      ]
+    },
+    {
+      "frames": 141,
+      "ms": 3550,
+      "outstanding": 3,
+      "sd": 7247,
+      "stage": [
+        2,
+        1,
+        5,
+        0
+      ]
+    },
+    {
+      "frames": 180,
+      "ms": 4690,
+      "outstanding": 3,
+      "sd": 7266,
+      "stage": [
+        4,
+        1,
+        6,
+        0
+      ]
+    },
+    {
+      "frames": 180,
+      "ms": 7040,
+      "outstanding": 3,
+      "sd": 7298,
+      "stage": [
+        1,
+        1,
+        5,
+        2
+      ]
+    },
+    {
+      "frames": 180,
+      "ms": 7040,
+      "outstanding": 3,
+      "sd": 7298,
+      "stage": [
+        1,
+        1,
+        5,
+        2
+      ]
+    },
+    {
+      "frames": 180,
+      "ms": 7040,
+      "outstanding": 3,
+      "sd": 7298,
+      "stage": [
+        1,
+        1,
+        5,
+        2
+      ]
+    }
+  ],
+  "raw": {
+    "active": 1632,
+    "copy": [
+      1820,
+      660
+    ],
+    "counters": [
+      1820,
+      660
+    ],
+    "enabled": 1,
+    "exposure": 3,
+    "origin": 1224,
+    "period": 900900,
+    "rate": "60000/1001",
+    "sampling": 8,
+    "scan_mask": 7
+  },
+  "requested_encoder_ticks": 800000,
+  "requested_sensor_period": 0,
+  "run": "rc6moving",
+  "scenario_sha256": "81d3d375e599455f845438ad259acb939f83478188affcf3f88993ad4af404a1",
+  "sd": {
+    "busy": false,
+    "data_faults": [],
+    "fault_history": []
+  },
+  "sd_timing": {
+    "busy_until": 0,
+    "stats": {
+      "busy_ticks": 169139312,
+      "commands": 333,
+      "gc_waits": 0,
+      "gcs": 0,
+      "max_ticks": 2820096,
+      "read_blocks": 2169,
+      "reads": 97,
+      "stalls": 0,
+      "write_blocks": 60714,
+      "writes": 70
+    }
+  },
+  "virtual_only": true
+}

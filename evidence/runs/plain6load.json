@@ -1,0 +1,371 @@
+{
+  "app": "3b5f1e5cf896012232b351e205841108afc39e90659fe833388b0d55703aec63",
+  "application_input": "direct",
+  "avc": {
+    "acks": {
+      "count": 54,
+      "first": 1885957561,
+      "last": 1961021104,
+      "max": 1453161,
+      "mean_hz": 38.127696690256144,
+      "median": 1408720,
+      "min": 1402639
+    },
+    "drained": [
+      1961721959
+    ],
+    "gop": 60,
+    "height": 1600,
+    "level": 52,
+    "peak_outstanding": 33,
+    "rate": 59,
+    "rate_word": "0xc200",
+    "scale_2x": 120000,
+    "service_ticks": [
+      1327613,
+      1327614.0,
+      1328619
+    ],
+    "starts": {
+      "count": 54,
+      "first": 1884629948,
+      "last": 1959693300,
+      "max": 1453161,
+      "mean_hz": 38.127793706841125,
+      "median": 1408715,
+      "min": 1402798
+    },
+    "step": 1001,
+    "width": 3824
+  },
+  "board_hz": 54000000,
+  "boot_rom": false,
+  "dma": {
+    "armed": [
+      1881984616
+    ],
+    "disarmed": [
+      1961606731
+    ],
+    "first_edge": 1882881000,
+    "height": 1600,
+    "irq_offset_ticks": [
+      53,
+      708
+    ],
+    "left": 1152,
+    "ready": {
+      "count": 87,
+      "first": 1883700774,
+      "last": 1961178244,
+      "max": 901555,
+      "mean_hz": 59.940005784907534,
+      "median": 900900.0,
+      "min": 900341
+    },
+    "scan_ticks": 819720,
+    "stride": 7648,
+    "top": 56,
+    "width": 3824
+  },
+  "lost_max": 31,
+  "observations": [
+    {
+      "board_ms": 33720,
+      "frame_limit": 0,
+      "lost": 0
+    },
+    {
+      "board_ms": 34520,
+      "frame_limit": 54000,
+      "lost": 0
+    },
+    {
+      "board_ms": 34770,
+      "frame_limit": 54000,
+      "lost": 0
+    },
+    {
+      "board_ms": 35020,
+      "frame_limit": 60,
+      "lost": 2
+    },
+    {
+      "board_ms": 35270,
+      "frame_limit": 60,
+      "lost": 8
+    },
+    {
+      "board_ms": 35520,
+      "frame_limit": 60,
+      "lost": 13
+    },
+    {
+      "board_ms": 35770,
+      "frame_limit": 60,
+      "lost": 19
+    },
+    {
+      "board_ms": 36020,
+      "frame_limit": 60,
+      "lost": 24
+    },
+    {
+      "board_ms": 36270,
+      "frame_limit": 60,
+      "lost": 30
+    },
+    {
+      "board_ms": 36520,
+      "frame_limit": 60,
+      "lost": 31
+    },
+    {
+      "board_ms": 36770,
+      "frame_limit": 60,
+      "lost": 31
+    },
+    {
+      "board_ms": 41120,
+      "frame_limit": 60,
+      "lost": 31
+    }
+  ],
+  "probes": [
+    {
+      "frames": 0,
+      "ms": 0,
+      "outstanding": 0,
+      "sd": 19,
+      "stage": [
+        1,
+        1,
+        5,
+        2
+      ]
+    },
+    {
+      "frames": 0,
+      "ms": 800,
+      "outstanding": 0,
+      "sd": 28,
+      "stage": [
+        2,
+        1,
+        3,
+        0
+      ]
+    },
+    {
+      "frames": 0,
+      "ms": 1050,
+      "outstanding": 0,
+      "sd": 28,
+      "stage": [
+        2,
+        1,
+        3,
+        0
+      ]
+    },
+    {
+      "frames": 4,
+      "ms": 1300,
+      "outstanding": 5,
+      "sd": 28,
+      "stage": [
+        2,
+        1,
+        5,
+        0
+      ]
+    },
+    {
+      "frames": 14,
+      "ms": 1550,
+      "outstanding": 10,
+      "sd": 28,
+      "stage": [
+        2,
+        1,
+        5,
+        0
+      ]
+    },
+    {
+      "frames": 23,
+      "ms": 1800,
+      "outstanding": 16,
+      "sd": 28,
+      "stage": [
+        2,
+        1,
+        5,
+        0
+      ]
+    },
+    {
+      "frames": 33,
+      "ms": 2050,
+      "outstanding": 21,
+      "sd": 28,
+      "stage": [
+        2,
+        1,
+        5,
+        0
+      ]
+    },
+    {
+      "frames": 42,
+      "ms": 2300,
+      "outstanding": 27,
+      "sd": 28,
+      "stage": [
+        2,
+        1,
+        5,
+        0
+      ]
+    },
+    {
+      "frames": 52,
+      "ms": 2550,
+      "outstanding": 32,
+      "sd": 28,
+      "stage": [
+        2,
+        1,
+        5,
+        0
+      ]
+    },
+    {
+      "frames": 54,
+      "ms": 2800,
+      "outstanding": 33,
+      "sd": 36,
+      "stage": [
+        4,
+        1,
+        6,
+        0
+      ]
+    },
+    {
+      "frames": 54,
+      "ms": 3050,
+      "outstanding": 33,
+      "sd": 36,
+      "stage": [
+        4,
+        1,
+        6,
+        0
+      ]
+    },
+    {
+      "frames": 54,
+      "ms": 5400,
+      "outstanding": 33,
+      "sd": 36,
+      "stage": [
+        1,
+        1,
+        5,
+        2
+      ]
+    },
+    {
+      "frames": 54,
+      "ms": 5400,
+      "outstanding": 33,
+      "sd": 36,
+      "stage": [
+        1,
+        1,
+        5,
+        2
+      ]
+    },
+    {
+      "frames": 54,
+      "ms": 7400,
+      "outstanding": 33,
+      "sd": 36,
+      "stage": [
+        1,
+        1,
+        5,
+        2
+      ]
+    },
+    {
+      "frames": 54,
+      "ms": 7400,
+      "outstanding": 33,
+      "sd": 36,
+      "stage": [
+        1,
+        1,
+        5,
+        2
+      ]
+    },
+    {
+      "frames": 54,
+      "ms": 7400,
+      "outstanding": 33,
+      "sd": 36,
+      "stage": [
+        1,
+        1,
+        5,
+        2
+      ]
+    }
+  ],
+  "raw": {
+    "active": 1632,
+    "copy": [
+      1820,
+      660
+    ],
+    "counters": [
+      1820,
+      660
+    ],
+    "enabled": 1,
+    "exposure": 3,
+    "origin": 1224,
+    "period": 900900,
+    "rate": "60000/1001",
+    "sampling": 8,
+    "scan_mask": 7
+  },
+  "requested_encoder_ticks": 1327500,
+  "requested_sensor_period": 0,
+  "run": "plain6load",
+  "scenario_sha256": "ee1a62ce07663165c966bee8e3549592e637a76b3fd40aa7916a5e21ff403da3",
+  "sd": {
+    "busy": false,
+    "data_faults": [],
+    "fault_history": []
+  },
+  "sd_timing": {
+    "busy_until": 0,
+    "stats": {
+      "busy_ticks": 33118224,
+      "commands": 307,
+      "gc_waits": 0,
+      "gcs": 0,
+      "max_ticks": 2820096,
+      "read_blocks": 2153,
+      "reads": 96,
+      "stalls": 0,
+      "write_blocks": 11365,
+      "writes": 58
+    }
+  },
+  "virtual_only": true
+}
