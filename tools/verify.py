@@ -109,6 +109,9 @@ def verify():
     require(r['accepted'] is False and r['status']!=0 and r['tc_matches_motion']
             and len(r['gaps'])==len(r['marker_skips'])==12,'missing discontinuities')
     require([s['gaps'] for s in runs['smallrate']['takes']]==[5,6],'two-take negative test')
+    for fixture in load(EVIDENCE/'fixtures.json'):
+        src=runs[fixture['run']]
+        require(fixture['original_sha256']==src.get('movie',src)['sha256'], 'fixture source')
     print('Verified',len(runs),'virtual reports,',len(frames),'LCD captures, menu rollback and output budgets.')
     return runs
 
@@ -119,7 +122,25 @@ if __name__=='__main__':
     args=parser.parse_args()
     runs=verify()
     if args.movie:
+        digest=sha256(args.movie.read_bytes()).hexdigest()
+        fixtures=load(EVIDENCE/'fixtures.json')
+        fixture=next((r for r in fixtures if r['fixture_sha256']==digest),None)
+        if fixture and fixture['expected_rejection']:
+            # The strict validator must reject the published overload sample.
+            try:
+                audit(args.movie)
+            except ValueError as e:
+                require(str(e)=='timecode discontinuity','unexpected negative control failure')
+                print('Confirmed expected rejection of',fixture['fixture'],str(e))
+                raise SystemExit(0)
+            raise ValueError('invalid fixture passed the strict validator')
         clip=audit(args.movie)
         matches=[n for n,r in runs.items() if r.get('movie',{}).get('sha256')==clip['sha256']]
+        if fixture:
+            report=runs[fixture['run']]['movie']
+            require(fixture['original_sha256']==report['sha256'] and
+                    report['tracks']['vide']['samples']==clip['tracks']['vide']['samples'],
+                    'fixture reference')
+            matches.append(fixture['run']+' (metadata removed)')
         require(bool(matches),'movie is not a published test file')
         print('Matched',', '.join(matches),clip['sha256'])

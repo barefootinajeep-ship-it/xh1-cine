@@ -1,0 +1,32 @@
+[
+  {
+    "expected_rejection": false,
+    "fixture": "chart-3824x1600-5994p.MOV",
+    "fixture_sha256": "a85394b60f15215b908e13ffaf00f7e77a0153039fad4cd0612fd52ebc92c6c9",
+    "mdat_sha256": "c542897e260dadaacb21a5b6aff7de884c3e1e551cfea42790cad24cc7f4ac6e",
+    "original_media_unchanged": true,
+    "original_sha256": "61cab93cc568283f95c06722ce67aa183f9131a5a0b93323ff83493d65d3fffe",
+    "run": "rc6moving",
+    "size": 25264512
+  },
+  {
+    "expected_rejection": false,
+    "fixture": "chart-3824x1600-24p.MOV",
+    "fixture_sha256": "f21fe66036f1df7a4ca043ac6915673b46b02e3bbd1bc3523a3b884c6c0a5f3a",
+    "mdat_sha256": "9004ecd1f64ebca6007f06ed6152621da8099457060c642f33942e7f53c73e22",
+    "original_media_unchanged": true,
+    "original_sha256": "56e2d84f8eafa7ef5e288464628b67196a5272435bdf9e8384116f8f8afb4f61",
+    "run": "native24",
+    "size": 32586624
+  },
+  {
+    "expected_rejection": true,
+    "fixture": "REJECTED-skipped-frames-5994p.MOV",
+    "fixture_sha256": "adb86251a7b9a4960273eab0fc5ae6ff486b607586a0d41093faf3f9dc6314a3",
+    "mdat_sha256": "1583f9b2580c219f08a73a640ead52fae825d342e0336d261fa2324eac09ac00",
+    "original_media_unchanged": true,
+    "original_sha256": "2ce4b28d02c814d4dd3904f19a2b3a0af103d09e1043694434f59536cb4385c9",
+    "run": "rc6moderate",
+    "size": 12053248
+  }
+]

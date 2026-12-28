@@ -1,0 +1,560 @@
+{
+  "app": "efc511ef643bae6c1c43003761c673735d1ba1dac9cffb907fe48b18e75ae18c",
+  "application_input": "virtual FAT",
+  "avc": {
+    "acks": {
+      "count": 180,
+      "first": 1885430079,
+      "last": 2046504125,
+      "max": 964734,
+      "mean_hz": 60.00966785176551,
+      "median": 887555,
+      "min": 875104
+    },
+    "drained": [
+      2114395002
+    ],
+    "gop": 60,
+    "height": 1312,
+    "level": 51,
+    "peak_outstanding": 3,
+    "rate": 59,
+    "rate_word": "0xc200",
+    "scale_2x": 120000,
+    "service_ticks": [
+      800113,
+      800124.0,
+      801156
+    ],
+    "starts": {
+      "count": 180,
+      "first": 1884629966,
+      "last": 2045704012,
+      "max": 964598,
+      "mean_hz": 60.00966785176551,
+      "median": 887528,
+      "min": 875103
+    },
+    "step": 1001,
+    "width": 3136
+  },
+  "board_hz": 54000000,
+  "boot_rom": false,
+  "card_path": "/DCIM/100_FUJI/DSCF0001.MOV",
+  "decoder": {
+    "complete": true,
+    "decoded": 180,
+    "decoded_sizes": [
+      "3136x1312"
+    ],
+    "first": 0,
+    "last": 2.9863166666666667,
+    "luma_span": [
+      4,
+      252
+    ],
+    "max_pts_step_error_s": 7.743133217941178e-11,
+    "monotonic": true,
+    "pts_mismatches_60000_1001": 0,
+    "reader_error": "",
+    "status": 0,
+    "track_fps": 59.940059661865234,
+    "track_height": 1312,
+    "track_width": 3136,
+    "unique_luma": 180
+  },
+  "dma": {
+    "armed": [
+      1881984616
+    ],
+    "disarmed": [
+      2047206532
+    ],
+    "first_edge": 1882881000,
+    "height": 1312,
+    "irq_offset_ticks": [
+      44,
+      835
+    ],
+    "left": 1504,
+    "ready": {
+      "count": 182,
+      "first": 1883629490,
+      "last": 2046692394,
+      "max": 901682,
+      "mean_hz": 59.940058469705654,
+      "median": 900900,
+      "min": 900233
+    },
+    "scan_ticks": 748440,
+    "stride": 6272,
+    "top": 200,
+    "width": 3136
+  },
+  "lost_max": 0,
+  "movie": {
+    "bytes": 10442560,
+    "clock": {
+      "duration": 180180,
+      "scale": 60000,
+      "seconds": "3003/1000"
+    },
+    "non_overlapping_chunks": 9,
+    "sha256": "08bcc740965d141b610b3c9dd18c4975b255fb02ef72c8082db1d20dc242f584",
+    "tracks": {
+      "soun": {
+        "bits": 24,
+        "channels": 2,
+        "codec": "lpcm",
+        "duration": 144144,
+        "edits": [
+          [
+            180180,
+            0,
+            65536
+          ]
+        ],
+        "header_duration": 180180,
+        "samples": 144144,
+        "seconds": 3.003,
+        "silent": true,
+        "skew": "0",
+        "stts": [
+          [
+            144144,
+            1
+          ]
+        ],
+        "timescale": 48000
+      },
+      "tmcd": {
+        "continuous": true,
+        "duration": 180180,
+        "edits": [],
+        "first": 0,
+        "flags": 2,
+        "fps": 60,
+        "header_duration": 180180,
+        "last": 179,
+        "pictures_per_count": 1,
+        "samples": 180,
+        "seconds": 3.003,
+        "skew": "0",
+        "stts": [
+          [
+            180,
+            1001
+          ]
+        ],
+        "ticks_per_picture": 1001,
+        "timescale": 60000
+      },
+      "vide": {
+        "alignment_bytes": 5348,
+        "chunks": 3,
+        "duration": 180180,
+        "edits": [
+          [
+            180180,
+            0,
+            65536
+          ]
+        ],
+        "entry": [
+          3136,
+          1312
+        ],
+        "fps": "60000/1001",
+        "header_duration": 180180,
+        "idr_samples": [
+          1,
+          61,
+          121
+        ],
+        "initial_parameter_bytes": 22,
+        "mbps": 10.982340326340328,
+        "parameter_sets_sha256": "391f388825ea55c5bd021fbb22fada1e6b799be0f6d6155a1903b6f174540f48",
+        "samples": 180,
+        "seconds": 3.003,
+        "size_matches": 180,
+        "skew": "0",
+        "sps": {
+          "coded": [
+            3136,
+            1312
+          ],
+          "level": 51,
+          "profile": 66,
+          "progressive": true,
+          "timing": null,
+          "visible": [
+            3136,
+            1312
+          ],
+          "vui": false
+        },
+        "stts": [
+          [
+            180,
+            1001
+          ]
+        ],
+        "sync_matches": true,
+        "sync_samples": [
+          1,
+          61,
+          121
+        ],
+        "timescale": 60000,
+        "track": [
+          3136.0,
+          1312.0
+        ],
+        "window_frames": 60,
+        "window_mbps": [
+          11.09572027972028,
+          11.029738261738261,
+          10.821562437562438
+        ]
+      }
+    }
+  },
+  "observations": [
+    {
+      "board_ms": 33720,
+      "frame_limit": 0,
+      "lost": 0
+    },
+    {
+      "board_ms": 34520,
+      "frame_limit": 54000,
+      "lost": 0
+    },
+    {
+      "board_ms": 34770,
+      "frame_limit": 54000,
+      "lost": 0
+    },
+    {
+      "board_ms": 35020,
+      "frame_limit": 54000,
+      "lost": 0
+    },
+    {
+      "board_ms": 35270,
+      "frame_limit": 54000,
+      "lost": 0
+    },
+    {
+      "board_ms": 35520,
+      "frame_limit": 54000,
+      "lost": 0
+    },
+    {
+      "board_ms": 35770,
+      "frame_limit": 54000,
+      "lost": 0
+    },
+    {
+      "board_ms": 36020,
+      "frame_limit": 54000,
+      "lost": 0
+    },
+    {
+      "board_ms": 36270,
+      "frame_limit": 54000,
+      "lost": 0
+    },
+    {
+      "board_ms": 36520,
+      "frame_limit": 54000,
+      "lost": 0
+    },
+    {
+      "board_ms": 36770,
+      "frame_limit": 54000,
+      "lost": 0
+    },
+    {
+      "board_ms": 37020,
+      "frame_limit": 54000,
+      "lost": 0
+    },
+    {
+      "board_ms": 37270,
+      "frame_limit": 54000,
+      "lost": 0
+    },
+    {
+      "board_ms": 37520,
+      "frame_limit": 54000,
+      "lost": 0
+    },
+    {
+      "board_ms": 41010,
+      "frame_limit": 180,
+      "lost": 0
+    }
+  ],
+  "probes": [
+    {
+      "frames": 0,
+      "ms": 0,
+      "outstanding": 0,
+      "sd": 7215,
+      "stage": [
+        1,
+        1,
+        5,
+        2
+      ]
+    },
+    {
+      "frames": 0,
+      "ms": 800,
+      "outstanding": 0,
+      "sd": 7224,
+      "stage": [
+        2,
+        1,
+        3,
+        0
+      ]
+    },
+    {
+      "frames": 0,
+      "ms": 1050,
+      "outstanding": 0,
+      "sd": 7224,
+      "stage": [
+        2,
+        1,
+        3,
+        0
+      ]
+    },
+    {
+      "frames": 7,
+      "ms": 1300,
+      "outstanding": 2,
+      "sd": 7224,
+      "stage": [
+        2,
+        1,
+        5,
+        0
+      ]
+    },
+    {
+      "frames": 22,
+      "ms": 1550,
+      "outstanding": 2,
+      "sd": 7224,
+      "stage": [
+        2,
+        1,
+        5,
+        0
+      ]
+    },
+    {
+      "frames": 37,
+      "ms": 1800,
+      "outstanding": 2,
+      "sd": 7224,
+      "stage": [
+        2,
+        1,
+        5,
+        0
+      ]
+    },
+    {
+      "frames": 52,
+      "ms": 2050,
+      "outstanding": 2,
+      "sd": 7224,
+      "stage": [
+        2,
+        1,
+        5,
+        0
+      ]
+    },
+    {
+      "frames": 67,
+      "ms": 2300,
+      "outstanding": 2,
+      "sd": 7226,
+      "stage": [
+        2,
+        1,
+        5,
+        0
+      ]
+    },
+    {
+      "frames": 82,
+      "ms": 2550,
+      "outstanding": 2,
+      "sd": 7229,
+      "stage": [
+        2,
+        1,
+        5,
+        0
+      ]
+    },
+    {
+      "frames": 97,
+      "ms": 2800,
+      "outstanding": 2,
+      "sd": 7229,
+      "stage": [
+        2,
+        1,
+        5,
+        0
+      ]
+    },
+    {
+      "frames": 112,
+      "ms": 3050,
+      "outstanding": 2,
+      "sd": 7229,
+      "stage": [
+        2,
+        1,
+        5,
+        0
+      ]
+    },
+    {
+      "frames": 127,
+      "ms": 3300,
+      "outstanding": 2,
+      "sd": 7232,
+      "stage": [
+        2,
+        1,
+        5,
+        0
+      ]
+    },
+    {
+      "frames": 142,
+      "ms": 3550,
+      "outstanding": 2,
+      "sd": 7235,
+      "stage": [
+        2,
+        1,
+        5,
+        0
+      ]
+    },
+    {
+      "frames": 157,
+      "ms": 3800,
+      "outstanding": 2,
+      "sd": 7235,
+      "stage": [
+        2,
+        1,
+        5,
+        0
+      ]
+    },
+    {
+      "frames": 180,
+      "ms": 4940,
+      "outstanding": 2,
+      "sd": 7241,
+      "stage": [
+        4,
+        1,
+        6,
+        0
+      ]
+    },
+    {
+      "frames": 180,
+      "ms": 7290,
+      "outstanding": 2,
+      "sd": 7259,
+      "stage": [
+        1,
+        1,
+        5,
+        2
+      ]
+    },
+    {
+      "frames": 180,
+      "ms": 7290,
+      "outstanding": 2,
+      "sd": 7259,
+      "stage": [
+        1,
+        1,
+        5,
+        2
+      ]
+    },
+    {
+      "frames": 180,
+      "ms": 7290,
+      "outstanding": 2,
+      "sd": 7259,
+      "stage": [
+        1,
+        1,
+        5,
+        2
+      ]
+    }
+  ],
+  "raw": {
+    "active": 1632,
+    "copy": [
+      1820,
+      660
+    ],
+    "counters": [
+      1820,
+      660
+    ],
+    "enabled": 1,
+    "exposure": 3,
+    "origin": 1224,
+    "period": 900900,
+    "rate": "60000/1001",
+    "sampling": 8,
+    "scan_mask": 7
+  },
+  "requested_encoder_ticks": 800000,
+  "requested_sensor_period": 0,
+  "run": "smallfast",
+  "scenario_sha256": "76fdc9b892b417653f4b1220c1247f8c2b18835aeeaf7aaa154339a285140285",
+  "sd": {
+    "busy": false,
+    "data_faults": [],
+    "fault_history": []
+  },
+  "sd_timing": {
+    "busy_until": 0,
+    "stats": {
+      "busy_ticks": 89292209,
+      "commands": 325,
+      "gc_waits": 0,
+      "gcs": 0,
+      "max_ticks": 2828196,
+      "read_blocks": 2153,
+      "reads": 96,
+      "stalls": 0,
+      "write_blocks": 31734,
+      "writes": 67
+    }
+  },
+  "virtual_only": true
+}
