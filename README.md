@@ -1,0 +1,28 @@
+# X-H1 Cine
+
+Independent research into a **2.39:1 Movie Mode on the Fujifilm X-H1**, based on body firmware 2.15. The goal is an in-camera H.264 MOV at 3824 × 1600, 60000/1001 fps and a 50 Mb/s video target. The project also tracks earlier autofocus and USB experiments.
+
+> **Hardware warning**  
+> On one X-H1, two different SD builds (R4 and R6) booted and then locked up with the recording timer around **00:02**. The owner reported normal operation again with stock 2.15. The cause is unresolved. Keep these experiments off your camera. There is no supported hardware release or permanent firmware update here.
+
+## What works so far
+
+| Experiment | Result | Where |
+| --- | --- | --- |
+| R6 movie menu | One 4K 2.39:1 row with 59.94P and 50Mbps | Camera owner reported reaching recording. Menu details checked in emulation |
+| R6 recording | 480 distinct frames in 8.008 s with continuous timecode and 384,384 silent stereo PCM samples per channel | Virtual camera only |
+| R6 under load | 31 missed frames, 54 completions, a write error and a return to idle | Virtual camera only |
+| 24.000p control | The same crop and bitrate target completed 120 frames in 5 s under that slow encoder setting | Virtual camera only |
+| AF-C and eye tracking | Early modeling and tether observations. No verified improvement to the camera's autofocus | Separate experiments |
+
+The simulated write error is different from the complete hardware lockup. Our virtual camera starts the 2.15 application with prepared state. It skips the physical boot ROM, uses a modeled sensor and a software H.264 encoder, and writes to a virtual FAT volume. A passing movie test cannot prove that a physical sensor, processor, card or thermal system will keep up.
+
+## Help investigate
+
+Start with a reproducible offline test. Report the exact source revision, input hashes, timing assumptions, first missed frame, encoder completions, SD activity and recorder state. Please keep discussions and pull requests free of camera firmware, personal media, serial numbers, raw memory dumps and credentials.
+
+## License, warranty and liability
+
+The project code is licensed under [GPL-2.0-only](LICENSE). The emulator changes build on [OpenFugaku](https://github.com/openfugaku/openfugaku-tools/tree/fb35338ecb8aa9d6ea5106d33bc183d1ba3c6cca). Fujifilm retains its rights in its firmware and trademarks. This is an independent project with no affiliation with or endorsement by Fujifilm.
+
+This experimental software and documentation are provided **as is, without warranty of any kind**, including merchantability or fitness for a particular purpose. Use is entirely at your own risk. Experiments can freeze or damage a camera, corrupt storage and destroy recordings or other data. To the fullest extent permitted by applicable law, the authors, maintainers and contributors disclaim liability for any damages or losses arising from use of, or inability to use, this project. See sections 11 and 12 of the [license](LICENSE).
