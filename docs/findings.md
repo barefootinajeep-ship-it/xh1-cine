@@ -4,7 +4,9 @@
 
 The X-H1 was on stock BODY 2.15 for the confirmed tests. The experimental card used separate startup files. R4 reached its custom menu after about 45 seconds of darkness. The movie timer reached roughly 00:02, the controls froze and the activity light stayed on. The operator removed power. R6 also reached custom recording and then froze near 00:02. Normal startup on stock 2.15 worked afterward.
 
-The displayed timer gives an approximate observation. No hardware timestamps are available. No physical clip was analyzed. There is no verified record of how many pictures the sensor delivered, whether an encoder interrupt was missing, which data reached the card or where execution stopped. Both physical trials failed. A permanent update would make recovery harder and is outside this project.
+The owner later placed the freeze at **1.43 seconds into recording**. In the [instrumented overload](../evidence/runs/sdhostload.json), the last encoder acknowledgement came 1.431858 seconds after the first virtual sensor-ready event. Readout stopped at 1.442703 seconds. The model uses an assumed encoder latency. The operator’s start time and the simulated sensor event may differ, and the camera supplied no hardware timestamps. The timing match makes overload worth investigating but cannot establish the cause.
+
+The timer alone cannot distinguish sensor, encoder or storage faults. No physical clip was analyzed. There is no verified record of how many pictures the sensor delivered, whether an encoder interrupt was missing, which data reached the card or where execution stopped. Both physical trials failed. A permanent update would make recovery harder and is outside this project.
 
 ## Why 59.94 did not settle it
 
@@ -22,6 +24,7 @@ At 60/1, 120 pictures span exactly 2 seconds. At 60000/1001 they span 2.002 seco
 | [R6, heavier load](../evidence/runs/rc6load.json) | 1,327,500 ticks, about 24.58 ms | 87 readouts, 54 encoder completions, 31 counted losses. WRITE ERROR, no usable movie, then idle |
 | [24p control](../evidence/runs/chart24.json) | Same 24.58 ms service setting, 3824 × 1600, 50 Mb/s target, original DCI 24 sensor timing | 120 distinct frames over 5.000 s. Zero missed frames and continuous timecode |
 | [24p corrected labels](../evidence/runs/native24.json) | Same geometry and native 24p timing using default model latency | 96 distinct pictures in 4.000 s |
+| [R7 under load](../evidence/runs/r7stress.json) | Final R7 application, 24p, 1,327,500 ticks, 51 µs per block | 120 distinct frames in 5 s. Zero counted losses. The MOV matched the earlier 24p control byte for byte. The 50 Mb/s target yielded 51.50 Mb/s average video payload |
 | [Smaller 59.94p](../evidence/runs/smallrate.json) | 3136 × 1312 with 892,702 ticks, proportional to image area | The recorder stopped early. The scripted second press started a second take. Five then six timecode counts were skipped. Both rejected |
 
 The simulated service time is an assumption. R6's 59.94p frame budget is 16.683 ms including handoff. The guest tracks losses and has a native abort after more than 30. R6 asks for a group-boundary stop on the second counted loss, while retaining the original cutoff. Under heavy load, the abort can occur before the first 60-frame group finishes. A block of accepted frames can also contain timecode gaps. Successful file creation alone is insufficient.
@@ -38,6 +41,10 @@ The standard harness reads the startup pair from virtual FAT and places the veri
 * With the slower encoder, the [blank-card run](../evidence/runs/plain6load.json) and [startup-file run](../evidence/runs/rc6load.json) show identical readout and encoder timing summaries, 54 completions and 31 losses.
 
 The presence of the two files on the recording medium is unnecessary to produce this modeled error. Differences in physical initialization, memory state, card behavior and real interrupt handling are still open.
+
+## What reached the virtual card?
+
+In the [working trace](../evidence/runs/sdhost6.json) the first large transfer after the sensor became ready wrote 8,163 blocks about 1.04 seconds later. In the [overload trace](../evidence/runs/sdhostload.json), the only writes after that sensor event were four 16-block transfers around shutdown. Neither trace reported a card data fault. The virtual recorder can therefore report WRITE ERROR before a large video write even starts. Real card latency remains unmeasured.
 
 ## Returning to stock DCI
 

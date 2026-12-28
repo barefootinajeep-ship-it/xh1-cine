@@ -3,9 +3,9 @@
 Independent research into a **2.39:1 Movie Mode on the Fujifilm X-H1**, based on body firmware 2.15. The goal is an in-camera H.264 MOV at 3824 × 1600, 60000/1001 fps and a 50 Mb/s video target. The project also tracks earlier autofocus and USB experiments.
 
 > **Hardware warning**  
-> On one X-H1, two different SD builds (R4 and R6) booted and then locked up with the recording timer around **00:02**. The owner reported normal operation again with stock 2.15. The cause is unresolved. Keep these experiments off your camera. There is no supported hardware release or permanent firmware update here.
+> On one X-H1, two different SD builds (R4 and R6) booted and then locked up with the recording timer around **00:02**. The owner later placed the freeze at **1.43 s** and reported normal operation again with stock 2.15. The cause is unresolved. Keep these experiments off your camera. There is no supported hardware release or permanent firmware update here.
 
-[Build and replay](docs/build.md) · [Investigate the freeze](docs/findings.md) · [Measured results](evidence/runs/) · [Contribute](CONTRIBUTING.md)
+[Build and replay](docs/build.md) · [Investigate the freeze](docs/findings.md) · [Measured results](evidence/runs/) · [Synthetic MOV samples](https://github.com/barefootinajeep-ship-it/xh1-cine/releases/tag/emulator-fixtures-v1) · [Contribute](CONTRIBUTING.md)
 
 ![Emulated X-H1 Movie Mode with the 2.39:1, 59.94P, 50Mbps row selected](evidence/screens/r6-mode.png)
 
@@ -16,7 +16,7 @@ Independent research into a **2.39:1 Movie Mode on the Fujifilm X-H1**, based on
 | R6 movie menu | One 4K 2.39:1 row with 59.94P and 50Mbps | Camera owner reported reaching recording. Menu details checked in emulation |
 | R6 recording | 480 distinct frames in 8.008 s with continuous timecode and 384,384 silent stereo PCM samples per channel | Virtual camera only |
 | R6 under load | 31 missed frames, 54 completions, a write error and a return to idle | Virtual camera only |
-| 24.000p control | The same crop and bitrate target completed 120 frames in 5 s under that slow encoder setting | Virtual camera only |
+| [R7 at 24.000p](evidence/runs/r7stress.json) | 120 distinct frames in 5 s with the same slow encoder setting. Zero counted losses and continuous timecode | Virtual camera only |
 | AF-C and eye tracking | Early modeling and tether observations. No verified improvement to the camera's autofocus | Separate experiments |
 
 The simulated write error is different from the complete hardware lockup. Our virtual camera starts the 2.15 application with prepared state. It skips the physical boot ROM, uses a modeled sensor and a software H.264 encoder, and writes to a virtual FAT volume. A passing movie test cannot prove that a physical sensor, processor, card or thermal system will keep up.

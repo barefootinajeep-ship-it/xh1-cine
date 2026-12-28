@@ -14,7 +14,7 @@ ROOT=Path(__file__).resolve().parents[1]
 EVIDENCE=ROOT/'evidence'
 EXPECTED={
     'rc6moving':180, 'plain6moving':180, 'rc6long':480, 'chart24':120,
-    'native24':96, 'sdtrace6':300, 'dciback':48, 'dciref':48, 'alignedref':48
+    'native24':96, 'r7stress':120, 'sdtrace6':300, 'sdhost6':300, 'dciback':48, 'dciref':48, 'alignedref':48
 }
 
 def load(p):
@@ -105,6 +105,20 @@ def verify():
     require(runs['dciback']['movie']['sha256']==runs['alignedref']['movie']['sha256'] and
             runs['dciback']['dma']['first_edge']==runs['alignedref']['dma']['first_edge'],
             'misaligned or changed stock DCI clip')
+    traced=runs['sdhostload']
+    ready=traced['dma']['ready']['first']
+    require(traced['avc']['acks']['last']-ready==77_320_330 and
+            traced['dma']['disarmed'][0]-ready==77_905_957 and
+            traced['lost_max']==31 and 'movie' not in traced,'overload timing')
+    require(runs['sdhost6']['movie']['sha256']==runs['sdtrace6']['movie']['sha256'],
+            'SD instrumentation changed the movie')
+    stress=runs['r7stress']
+    require(stress['app']==runs['native24']['app'] and
+            stress['movie']['sha256']==runs['chart24']['movie']['sha256'] and
+            stress['requested_encoder_ticks']==traced['requested_encoder_ticks']==1_327_500 and
+            stress['raw']['rate']=='24' and stress['avc']['rate_word']==traced['avc']['rate_word'] and
+            [stress['avc'][k] for k in ('width','height')]==[3824,1600],
+            '24p stress comparison')
     r=runs['rc6moderate']
     require(r['accepted'] is False and r['status']!=0 and r['tc_matches_motion']
             and len(r['gaps'])==len(r['marker_skips'])==12,'missing discontinuities')
