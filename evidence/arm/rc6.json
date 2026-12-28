@@ -1,0 +1,47 @@
+{
+  "check_arm": {
+    "application_sha256": "3b5f1e5cf896012232b351e205841108afc39e90659fe833388b0d55703aec63",
+    "isolation": {
+      "native_timing_choices_checked": 1872,
+      "original_timing_descriptors": 117,
+      "selector_checks": 5216
+    },
+    "recorder": {
+      "comparisons": 32256,
+      "flag_sets": 32,
+      "presets": 8
+    },
+    "simulation_only": true,
+    "timecode": {
+      "clock_round_trips": 660,
+      "full_millisecond_checks": 2000,
+      "native_comparisons": 2172,
+      "round_trip_frames": 60
+    },
+    "ui": {
+      "allowed_fps": 512,
+      "allowed_mbps": 512,
+      "captions": 1008,
+      "confirm": 16128,
+      "display_resolution": 8,
+      "live_rate": 48048,
+      "select_movie": 320
+    }
+  },
+  "test_limit": {
+    "cases": 7000,
+    "strictly_lowered": 23,
+    "unchanged_native_aborts": 2000
+  },
+  "test_sensor": {
+    "audio_keys": 3072,
+    "avc_steps": 256,
+    "dma_start_rows": 256,
+    "monitor_and_limits": 5120,
+    "nominal_codes": 36352,
+    "original_sensor_modes_preserved": 70,
+    "scheduler_keys": 15360,
+    "sensor_command_windows": 3072,
+    "sensor_table_loads": 18944
+  }
+}

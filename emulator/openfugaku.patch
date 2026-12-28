@@ -1,0 +1,1794 @@
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -2543,6 +2543,7 @@
+  "fujimod-emulator-exr2-board",
+  "fujimod-emulator-exr2-plan",
+  "fujimod-emulator-exr2-resources",
++ "fujimod-emulator-imaging",
+  "fujimod-emulator-models",
+  "fujimod-emulator-parts-controls",
+  "fujimod-emulator-preparation",
+--- a/catalog/bodies/xh1/body.json
++++ b/catalog/bodies/xh1/body.json
+@@ -40,28 +40,42 @@
+           }
+         },
+         {
+-          "block_id": "h264-encoder",
++          "block_id": "block-fffd4000",
+           "device": {
+             "model": "register_block",
+             "idle_bits": [
+-              {
+-                "mask": 1,
+-                "offset": 0
+-              },
+-              {
+-                "mask": 65537,
+-                "offset": 516
+-              }
++              { "mask": 1, "offset": 0 },
++              { "mask": 65537, "offset": 136 }
+             ],
+             "job": {
+-              "start": {
+-                "mask": 1,
+-                "offset": 512
+-              },
++              "start": { "mask": 1, "offset": 4 },
++              "status": { "mask": 1, "offset": 144 },
++              "ticks": 162000
++            },
++            "basis": "X-H1 movie preview scaler. The bus shows a start at +4 and a six-bit interrupt enable mask at +0x98. Status +0x90, write-one acknowledge +0x94. GIC line 142. Bit zero and a 3 ms transfer time are model assumptions, not measured hardware behavior.",
++            "order": 33
++          }
++        },
++        {
++          "block_id": "block-fffcc000",
++          "device": {
++            "model": "register_block",
++            "idle_bits": [],
++            "job": {
++              "start": { "offset": 3072, "mask": 32768 },
++              "status": { "offset": 3112, "mask": 4096 },
+               "ticks": 800000
+             },
+-            "basis": "X-H1 2.15 writes 0 to +0x0 of the block at 0xfff5c000 when focus check starts and waits for bit 0 to read back set. It then waits for bits 0 and 16 of +0x204, sets bit 0 of +0x200 and continues on the block's interrupt. The driver registers its handler on the block's declared interrupt line. Each start completes after a declared 800000 ticks with one interrupt pulse; the duration is a model choice, not measured. No picture data moves.",
+-            "order": 1000
++            "basis": "X-H1 2.15 movie codec. Start +0xc00, masked completion +0xc28, ack +0xc30, GIC 137. The programmed input and output windows are distinct from the separate 0xfff5c000 H.264 unit. Virtual latency is an assumption.",
++            "order": 75
++          }
++        },
++        {
++          "block_id": "h264-encoder",
++          "device": {
++            "model": "h264_encoder",
++            "run_ticks": 800000,
++            "basis": "X-H1 lab experiment. Use the XPP encoder register model at the declared movie block. Interrupt latency and packed input layout remain unmeasured."
+           }
+         }
+       ],
+--- a/catalog/soc/xpp/blocks/block-fffd4000.json
++++ b/catalog/soc/xpp/blocks/block-fffd4000.json
+@@ -5,6 +5,12 @@
+   "base": 4294787072,
+   "size": 4096,
+   "kind": "address-window",
++  "interrupts": [
++    {
++      "output": "interrupt",
++      "line": 142
++    }
++  ],
+   "device": {
+     "model": "register_block",
+     "idle_bits": [
+--- a/crates/emulator-boot/Cargo.toml
++++ b/crates/emulator-boot/Cargo.toml
+@@ -80,6 +80,7 @@
+ zstd = { version = "0.13", optional = true }
+ 
+ [dev-dependencies]
++fujimod-emulator-imaging.workspace = true
+ fujimod-emulator-exr2-board.workspace = true
+ fujimod-emulator-models.workspace = true
+ fujimod-emulator-xpp.workspace = true
+--- a/crates/emulator-exr2-serial/src/serial_dma.rs
++++ b/crates/emulator-exr2-serial/src/serial_dma.rs
+@@ -187,13 +187,14 @@
+                 .map(|routing| routing as &mut dyn Device)
+                 .ok_or_else(|| "EXR II serial/DMA routing block is absent".into());
+         }
++        let in_window = self.contains(address, size);
+         if let Some(uart) = self.uart.as_mut().filter(|u| {
+             let (begin, end) = u.window();
+             begin <= address && address < end
+         }) {
+             return Ok(uart);
+         }
+-        if self.contains(address, size) {
++        if in_window {
+             return Ok(&mut self.dma);
+         }
+         Err("EXR II serial/DMA address is outside its selected windows".into())
+--- a/crates/emulator-image-codecs/src/h264.rs
++++ b/crates/emulator-image-codecs/src/h264.rs
+@@ -19,8 +19,8 @@
+ }
+ impl Config {
+     pub fn validate(self) -> Result<(), String> {
+-        if !(16..=1920).contains(&self.width)
+-            || !(16..=1088).contains(&self.height)
++        if !(16..=4096).contains(&self.width)
++            || !(16..=2160).contains(&self.height)
+             || !self.width.is_multiple_of(16)
+             || !self.height.is_multiple_of(16)
+             || !(1..=60).contains(&self.frames_per_second)
+@@ -63,8 +63,16 @@
+ 
+ impl Codec {
+     pub fn new(backend: Backend, config: Config, history: &[Arc<[u8]>]) -> Result<Self, String> {
++        Self::new_with_rate(backend, config, history, false)
++    }
++    /// Keep the nominal integer rate for compatibility. Apply 1000/1001
++    /// to software rate control when the source uses fractional cadence.
++    pub fn new_with_rate(backend: Backend, config: Config, history: &[Arc<[u8]>], fractional: bool) -> Result<Self, String> {
+         config.validate()?;
+         validate_backend(backend)?;
++        if fractional && !matches!(backend, Backend::Software) {
++            return Err("fractional rate requires the software encoder".into());
++        }
+         let mut codec = match backend {
+             Backend::Software => {
+                 let mut settings =
+@@ -74,7 +82,8 @@
+                 settings.gop_size = config.gop as u32;
+                 settings.min_keyint = 0;
+                 settings.bitrate = config.bitrate;
+-                settings.framerate = config.frames_per_second as f32;
++                settings.framerate = config.frames_per_second as f32
++                    * if fractional { 1000.0 / 1001.0 } else { 1.0 };
+                 settings.aq_strength = 0.0;
+                 settings.i_qp_offset = 0;
+                 Self::Software(Box::new(
+@@ -226,8 +235,8 @@
+         || height == 0
+         || !width.is_multiple_of(2)
+         || !height.is_multiple_of(2)
+-        || width > 1920
+-        || height > 1088
++        || width > 4096
++        || height > 2160
+         || packed.len() != width * height * 2
+     {
+         return Err("H.264 packed input geometry differs".into());
+--- a/crates/emulator-ip/src/sdhci/host.rs
++++ b/crates/emulator-ip/src/sdhci/host.rs
+@@ -317,6 +317,17 @@
+     *mode == 0
+ }
+ impl SdHost {
++    /// Supply the same timing model as Options::latency before activity.
++    pub fn lab_set_latency(&mut self, cfg: super::latency::Latency) -> Result<(),String> {
++        if self.latency.is_some() || self.busy() {
++            return Err("SD timing requires an idle untimed model".into());
++        }
++        let model=super::latency::Model::new(cfg.clone())?;
++        self.options.latency=Some(cfg);
++        self.latency=Some(model);
++        Ok(())
++    }
++
+     /// Connect a physical gate controlling visibility of the register bank.
+     pub fn with_register_gate(mut self, gate: Arc<AtomicBool>) -> Self {
+         self.register_gate = Some(gate);
+--- a/crates/emulator-xpp/Cargo.toml
++++ b/crates/emulator-xpp/Cargo.toml
+@@ -7,6 +7,13 @@
+ repository.workspace = true
+ publish.workspace = true
+ license.workspace = true
++
++[features]
++xh1-focus-lab = []
++cine-scope = []
++scope-60 = []
++dci-60 = []
++dci-5994 = ["dci-60"]
+ 
+ [lib]
+ doctest = false
+--- a/crates/emulator-xpp/src/blocks.rs
++++ b/crates/emulator-xpp/src/blocks.rs
+@@ -95,6 +95,7 @@
+     size: u64,
+     words: Published,
+     writable: bool,
++    audio_hz: Option<u64>,
+ }
+ impl SourceWindow {
+     pub fn new(base: u64, size: u64, words: Published) -> Result<Self, String> {
+@@ -117,7 +118,15 @@
+             size,
+             words,
+             writable,
++            audio_hz: None,
+         })
++    }
++    /// The sample port transfers one 32-bit slot per channel at 48 kHz.
++    /// The frame contains packed samples in memory, but bytes are accounted
++    /// at the FIFO by the DMA engine, before its address adjustments.
++    pub(crate) fn stereo_48k(mut self, clock: u64) -> Self {
++        self.audio_hz = Some(clock);
++        self
+     }
+ }
+ impl fujimod_emulator_ip_arm::pl330::Source for SourceWindow {
+@@ -139,6 +148,13 @@
+                 (word >> (8 * (offset & 3))) as u8
+             })
+             .collect())
++    }
++    fn transfer_ticks(&self, bytes: u64) -> Option<u64> {
++        self.audio_hz.map(|hz| {
++            (u128::from(bytes) * u128::from(hz))
++                .div_ceil(48_000 * 2 * 4)
++                .min(u128::from(u64::MAX)) as u64
++        })
+     }
+     fn writable(&self) -> bool {
+         self.writable
+@@ -371,6 +387,8 @@
+     words: BTreeMap<u64, u32>,
+     #[serde(default, skip_serializing_if = "Option::is_none")]
+     due: Option<u64>,
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    armed_period: Option<u64>,
+     #[serde(default, skip_serializing_if = "is_zero")]
+     frames: u64,
+     #[serde(default, skip_serializing_if = "is_zero_u32")]
+@@ -698,6 +716,52 @@
+         let (rows, destination, destination_stride) = match work {
+             Work::Audio => return Err("The audio converter converts through its own path".into()),
+             Work::Develop { phase } => {
++                // The movie preprocessing pass enables only port 2. Its
++                // destination is independent of port 0 and the input area.
++                // Its next consumer is a packed Y0 Y1 Cb Cr resizer. Use the
++                // declared demosaic, with no optical corrections or film LUT.
++                if word(DEVELOP_CONTROL) & 7 == 4
++                    && word(DEVELOP_MODE) == 0x0160_6000
++                    && word(DEVELOP_DESTINATION) == 0
++                    && word(DEVELOP_DESTINATION_STRIDE) == 0
++                {
++                    let (lines, width) = crate::development::size(word(DEVELOP_SIZE));
++                    let input = address(DEVELOP_SOURCE);
++                    let pitch = stride(DEVELOP_SOURCE_STRIDE);
++                    let output = address(DEVELOP_RAW_DESTINATION);
++                    let out_pitch = stride(DEVELOP_RAW_DESTINATION_STRIDE);
++                    if input == 0 || output == 0 || !input.is_multiple_of(8)
++                        || !output.is_multiple_of(8) || lines > 8192 || width > 8192
++                        || pitch < 2 * width || pitch > 32768
++                        || out_pitch < 2 * width || out_pitch > 32768
++                    {
++                        return Err(format!("Unsupported movie mosaic {width}x{lines} strides {pitch}, {out_pitch}"));
++                    }
++                    let length = pitch * (lines - 1) + width * 2;
++                    let extent = out_pitch * (lines - 1) + 4 * width.div_ceil(2);
++                    if (input < output + extent as u64 && output < input + length as u64)
++                        || length.max(extent) > 128 << 20
++                    {
++                        return Err("Overlapping or oversized movie mosaic transfer".into());
++                    }
++                    let src = cx.ram_bytes(input, length)?;
++                    // The source phase is calibrated for a 16-row optical
++                    // reference. The raw port carries the row offset modulo
++                    // 12 in CONTROL[22:19]. The compact window has no skip.
++                    let skipped = ((word(DEVELOP_CONTROL) >> 19) & 15) as usize;
++                    let row_phase = (usize::from(phase.0) + skipped + 6 - 16 % 6) % 6;
++                    let rows = crate::development::develop(
++                        &src, pitch, lines, width,
++                        (row_phase, usize::from(phase.1)), None,
++                    )?;
++                    for (y, row) in rows.iter().enumerate() {
++                        if row.len() > out_pitch {
++                            return Err("Movie development needs an even pair pitch".into());
++                        }
++                        cx.ram_write(output + (y * out_pitch) as u64, row)?;
++                    }
++                    return Ok(());
++                }
+                 if word(DEVELOP_MODE) == DEVELOP_RAW_OUTPUT
+                     && word(DEVELOP_CONTROL) & 7 == 7
+                     && word(DEVELOP_DESTINATION) == 0
+@@ -732,7 +796,20 @@
+                     } else {
+                         phase
+                     };
+-                    let phase = (usize::from(phase.0), usize::from(phase.1));
++                    // Media imports have their own origin. Offset the mosaic
++                    // only for a frame received from the sensor port.
++                    let sensor = self.readout_port.as_ref().is_none_or(|port| {
++                        port.lock().unwrap().contains(source, source_stride as u64)
++                    });
++                    let (left, top) = if sensor && source_stride == width * 2 {
++                        crate::imaging::scope_origin(width as u64, lines as u64).unwrap_or_default()
++                    } else {
++                        (0, 0)
++                    };
++                    let phase = (
++                        (usize::from(phase.0) + top as usize) % 6,
++                        (usize::from(phase.1) + left as usize) % 6,
++                    );
+                     // A daylight picture on the sensor is the camera's own light.
+                     let camera_light = self.picture_daylight.is_some()
+                         && fujimod_emulator_imaging::frame::scene_of(cx).is_some();
+@@ -1101,8 +1178,48 @@
+         self.image = Some((lines, picture));
+         Ok(self)
+     }
++    /// Primary video port, distinct from the panel preview port. The
++    /// programmed extent is zero-based. Only active lines are DMA written.
++    fn frame_period(&self, frames: Frames) -> u64 {
++        self.readout_port.as_ref()
++            .and_then(|port| port.lock().unwrap().period)
++            .unwrap_or(frames.period)
++    }
++    fn movie_output_422(&self, cx: &mut Cx<'_>) -> Result<(), String> {
++        use fujimod_emulator_imaging::frame::{self, Scene};
++        let Some(scene) = frame::scene_of(cx) else { return Ok(()) };
++        let address = u64::from(self.read_word(BUFFER));
++        let pitch = self.read_word(WIDTH) as usize;
++        let (height, width) = crate::development::size(self.read_word(0x18));
++        if address == 0 || pitch == 0 || self.read_word(0x18) == 0 {
++            return Ok(());
++        }
++        if width != pitch || width & 1 != 0 || width > 4096 || height > 2160 {
++            return Err(format!("Unsupported video DMA {width}x{height} pitch {pitch}"));
++        }
++        if matches!(scene.as_ref(), Scene::Bars) {
++            // The test pattern has two distinct lines and a vertical marker.
++            let marker = (self.state.frames * 31 % width as u64) as usize;
++            let mut row = vec![0; width * 2];
++            for y in 0..height {
++                if y == 0 || y == 3 * height / 4 + 1 {
++                    frame::render_422_row(&scene, y, width, height, Some(marker), &mut row);
++                }
++                cx.ram_write(address + (y * width * 2) as u64, &row)?;
++            }
++        } else {
++            let packed = frame::render_422(&scene, width, height).ok_or("Invalid movie source")?;
++            cx.ram_write(address, &packed)?;
++        }
++        Ok(())
++    }
+     fn write_image(&self, cx: &mut Cx<'_>) {
+         let Some((lines, picture)) = &self.image else {
++            if self.base == 0xfff5_5000 && cfg!(feature = "scope-60") {
++                if let Err(error) = self.movie_output_422(cx) {
++                    cx.fail(error);
++                }
++            }
+             return;
+         };
+         let word = |o| self.state.words.get(&o).copied().unwrap_or(0);
+@@ -1116,6 +1233,8 @@
+         let (width, lines) = (u64::from(width), u64::from(*lines));
+         // A film without a declared picture develops the board's picture,
+         // when it shows one, at the brightness the board declares.
++        #[cfg(feature = "xh1-focus-lab")]
++        fujimod_emulator_imaging::focus::sample(cx.now(), fujimod_emulator_imaging::frame::focus_of(cx));
+         let board = match (picture, &self.film_picture) {
+             (Picture::Film(..), None) => fujimod_emulator_imaging::frame::scene_of(cx)
+                 .map(|scene| (scene, fujimod_emulator_imaging::frame::scene_luminance(cx))),
+@@ -1220,9 +1339,21 @@
+         ((1..=4).contains(&size) && offset % width == 0 && offset.checked_add(width)? <= self.size)
+             .then_some(offset)
+     }
++    // The movie scaler has distinct raw status, clear and enable words.
++    // Only the profile with an explicit job and this register layout uses it.
++    fn movie_scaler(&self) -> bool {
++        self.base == 0xfffd_4000 && self.job.is_some_and(|j| j.status == Some((0x90, 1)))
++    }
+     /// The four-byte word at a four-byte-aligned offset, with its fixed, idle
+     /// and frame-stop bits applied.
+     fn read_word(&self, offset: u64) -> u32 {
++        if self.movie_scaler() {
++            match offset {
++                0x94 => return 0, // write-one-to-clear, independent of raw status
++                0x88 if self.state.due.is_some() => return 0,
++                _ => {}
++            }
++        }
+         if let Some(&(_, value)) = self.fixed.iter().find(|(o, _)| *o == offset) {
+             return value;
+         }
+@@ -1326,6 +1457,18 @@
+         if let (Some(job), Some(offset), Ok(value)) =
+             (self.job, self.offset(address, size), u32::try_from(value))
+         {
++            if self.movie_scaler() {
++                match offset {
++                    0x90 => return,
++                    0x94 => {
++                        self.state.status &= !value;
++                        cx.set_irq(job.irq, self.state.status & self.read_word(0x98) != 0);
++                        return;
++                    }
++                    0x98 => cx.set_irq(job.irq, self.state.status & value != 0),
++                    _ => {}
++                }
++            }
+             if job
+                 .stop
+                 .is_some_and(|(o, mask)| o == offset && value & mask == 0)
+@@ -1371,12 +1514,18 @@
+         }
+         self.publish();
+         if let Some(frames) = self.frames {
++            let period = self.frame_period(frames);
++            if !self.started(&frames) {
++                self.state.armed_period = None;
++            } else if self.state.due.is_none() {
++                self.state.armed_period = (period != frames.period).then_some(period);
++            }
+             self.state.due = match (self.started(&frames), self.state.due) {
+                 (false, _) => None,
+                 (true, Some(at)) => Some(at),
+-                (true, None) => (cx.now() / frames.period)
++                (true, None) => (cx.now() / period)
+                     .checked_add(1)
+-                    .and_then(|n| n.checked_mul(frames.period)),
++                    .and_then(|n| n.checked_mul(period)),
+             };
+         }
+     }
+@@ -1410,7 +1559,12 @@
+                     return;
+                 }
+                 self.state.status |= job.status.map_or(1, |(_, mask)| mask);
+-                cx.set_irq(job.irq, true);
++                if self.movie_scaler() {
++                    self.clear_start(job.start);
++                    cx.set_irq(job.irq, self.state.status & self.read_word(0x98) != 0);
++                } else {
++                    cx.set_irq(job.irq, true);
++                }
+             }
+             return;
+         }
+@@ -1420,12 +1574,22 @@
+         if cx.now() < due {
+             return;
+         }
+-        self.write_image(cx);
+-        cx.set_irq(frames.irq, true);
+-        cx.set_irq(frames.irq, false);
+-        self.state.frames += 1;
+-        let step = ((cx.now() - due) / frames.period + 1).checked_mul(frames.period);
+-        self.state.due = step.and_then(|step| due.checked_add(step));
++        let period = self.frame_period(frames);
++        // When switching from preview to movie, the PLL must finish the
++        // prior period. Suppress an early output interrupt on the new clock
++        // until the sensor's first valid start-of-frame edge.
++        let valid = self.readout_port.as_ref().is_none_or(|port| {
++            let signal = port.lock().unwrap();
++            signal.period.is_none() || due >= signal.valid_from
++        });
++        if valid && due.is_multiple_of(period) {
++            self.write_image(cx);
++            cx.set_irq(frames.irq, true);
++            cx.set_irq(frames.irq, false);
++            self.state.frames += 1;
++        }
++        self.state.armed_period = (period != frames.period).then_some(period);
++        self.state.due = (cx.now() / period).checked_add(1).and_then(|n| n.checked_mul(period));
+         if self.state.due.is_none() {
+             cx.fail("Register block frame deadline overflow");
+         }
+@@ -1502,7 +1666,12 @@
+             || self
+                 .frames
+                 .zip(state.due)
+-                .is_some_and(|(f, at)| at % f.period != 0)
++                .is_some_and(|(f, at)| match state.armed_period {
++                    Some(p) => self.readout_port.is_none() || !(200_000..=54_000_000).contains(&p) || !at.is_multiple_of(p),
++                    None => at % f.period != 0 && !(self.readout_port.is_some()
++                        && (at.is_multiple_of(2_250_000) || at.is_multiple_of(900_000))),
++                })
++            || state.armed_period.is_some() && (self.frames.is_none() || state.due.is_none())
+         {
+             return Err("Invalid register block checkpoint".into());
+         }
+--- a/crates/emulator-xpp/src/board.rs
++++ b/crates/emulator-xpp/src/board.rs
+@@ -796,6 +796,12 @@
+         .iter()
+         .any(|n| matches!(&n.model, Model::RegisterBlock { base, .. } if *base == AUDIO_SOURCE.0))
+         .then(blocks::Published::default);
++    // Clock the audio FIFO only on a board that declares the movie unit.
++    // Generic PL330 source windows retain the catalog's original timing.
++    let timed_movie = cfg!(feature = "scope-60") && spec.nodes.iter().any(|n|
++        matches!(&n.model, Model::RegisterBlock {
++            base: h264::MOVIE_BASE, job: Some(_), ..
++        }));
+     // The color unit, the still tone unit and the still YCbCr unit a
+     // development engine reads, published by their blocks.
+     let color = spec.nodes.iter().find_map(|n| match &n.model {
+@@ -1155,6 +1161,21 @@
+                 devices.register(base, resets::WINDOW, Box::new(model))?
+             }
+             Model::RegisterBlock {
++                base: h264::MOVIE_BASE,
++                size,
++                job: Some(job),
++                ..
++            } => {
++                if size != h264::WINDOW || job.start != (0xc00, 0x8000)
++                    || job.status != Some((0xc28, 0x1000)) || job.stop.is_some()
++                {
++                    return Err("Invalid XPP movie encoder register layout".into());
++                }
++                devices.register(h264::MOVIE_BASE, size, Box::new(
++                    h264::Encoder::new(h264::MOVIE_BASE, job.irq, job.ticks)?
++                ))?
++            }
++            Model::RegisterBlock {
+                 base,
+                 size,
+                 idle,
+@@ -1172,6 +1193,11 @@
+                     period: f.period_ticks,
+                 });
+                 let mut model = blocks::Block::new(base, size, idle, frames)?;
++                if timed_movie && frames.is_some()
++                    && let Some(port) = readout_port.clone()
++                {
++                    model = model.with_readout_port(port);
++                }
+                 if base == AUDIO_SOURCE.0
+                     && let Some(words) = &audio_words
+                 {
+@@ -1642,6 +1668,7 @@
+                 ],
+                 Box::new(
+                     sync::Generator::new(base, interrupts, frame_lines, period_ticks)?
++                        .with_sensor(if timed_movie { readout_port.clone() } else { None })
+                         .with_reads_set_after_clear(reads_set_after_clear),
+                 ),
+             )?,
+@@ -1681,6 +1708,8 @@
+                     pins.clone().ok_or("The lens follows the GPIO bank")?,
+                     lines.clone(),
+                 )?;
++                #[cfg(feature = "xh1-focus-lab")]
++                let model = model.with_lab_focus();
+                 devices.register(port, serial::REGISTERS, Box::new(model))?
+             }
+             Model::Stabilizer {
+@@ -1826,11 +1855,16 @@
+                 )?;
+                 let mut sources: Vec<Arc<dyn pl330::Source>> = vec![Arc::new(Source(source))];
+                 if let Some(words) = &audio_words {
+-                    sources.push(Arc::new(blocks::SourceWindow::new_writable(
++                    let fifo = blocks::SourceWindow::new_writable(
+                         AUDIO_SOURCE.0,
+                         AUDIO_SOURCE.1,
+                         words.clone(),
+-                    )?));
++                    )?;
++                    sources.push(Arc::new(if timed_movie {
++                        fifo.stereo_48k(54_000_000)
++                    } else {
++                        fifo
++                    }));
+                 }
+                 sources.extend(
+                     lens_links
+--- a/crates/emulator-xpp/src/h264.rs
++++ b/crates/emulator-xpp/src/h264.rs
+@@ -60,6 +60,9 @@
+ 
+ /// Register window size in bytes.
+ pub const WINDOW: u64 = 0x1000;
++pub const MOVIE_BASE: u64 = 0xfffc_c000;
++#[path = "native_movie.rs"]
++mod native_movie;
+ const RESET: u64 = 0x000;
+ const INIT: u64 = 0x004;
+ const FORMAT: u64 = 0x008;
+@@ -84,6 +87,14 @@
+ const MOVIE_FORMAT: u32 = 0x0400_0400;
+ /// Declared host codec profile. No register in the observed law carries these.
+ const FRAMES_PER_SECOND: u32 = 60;
++
++// Opt-in characterization of the modeled peripheral. No sensor clock,
++// firmware UI, recording cadence or card metadata is changed here.
++fn software_codec(config: Config, history: &[Arc<[u8]>], divisor_1001: bool) -> Result<Codec, String> {
++    let fractional = divisor_1001 || cfg!(feature = "dci-5994")
++        && (config.width, config.height, config.frames_per_second) == (4096, 2160, 60);
++    Codec::new_with_rate(h264::Backend::Software, config, history, fractional)
++}
+ const BITRATE: u32 = 40_000_000;
+ const MAX_QP: u8 = 26;
+ const LEVEL_IDC: u8 = 42;
+@@ -144,6 +155,17 @@
+     history_truncated: bool,
+ }
+ impl Encoder {
++    /// Set a hypothetical movie job latency before the first emulated command.
++    /// No adjustment to the guest rate, codec content, or framing tables.
++    #[cfg(feature = "scope-60")]
++    pub fn lab_movie_latency(&mut self, ticks: u64) -> Result<(), String> {
++        if self.base != MOVIE_BASE || !(10_000..=10_800_000).contains(&ticks)
++            || self.pending.is_some() || !self.words.is_empty() || self.frames != 0 {
++            return Err("Invalid experimental codec latency or board already running".into());
++        }
++        self.ticks = ticks;
++        Ok(())
++    }
+     pub fn new(base: u64, irq: u32, ticks: u64) -> Result<Self, String> {
+         if base & 0xfff != 0 || !(32..512).contains(&irq) || ticks == 0 {
+             return Err("Invalid X-Processor Pro H.264 encoder".into());
+@@ -186,6 +208,13 @@
+         self.history.clear();
+         self.history_bytes = 0;
+         self.history_truncated = false;
++    }
++    fn accepts(&self, offset: u64) -> bool {
++        if self.base == MOVIE_BASE {
++            native_movie::register(offset)
++        } else {
++            Self::valid(offset)
++        }
+     }
+     fn valid(offset: u64) -> bool {
+         matches!(
+@@ -268,14 +297,25 @@
+         if size & 0xc000_c000 != 0 {
+             return Err("H.264 picture size exceeds its 14-bit fields".into());
+         }
++        let source_width = ((size >> 16) & 0x3fff) as usize;
++        let source_height = (size & 0x3fff) as usize;
++        let dci60 = cfg!(feature = "dci-60") && (source_width, source_height) == (4096, 2160);
++        // Direct window DMA only. A post-cropped UHD buffer must never
++        // qualify for the reduced-readout timing and rate profile.
++        let window60 = cfg!(feature = "scope-60") && (source_width, source_height) == (3824, 1600);
++        let fast = dci60 || window60;
++        let scope = !dci60 && cfg!(feature = "cine-scope")
++            && matches!(source_width, 3840 | 4096) && source_height == 2160;
++        let (width, height) = if scope { (3824, 1600) } else { (source_width, source_height) };
++        let large = width > 1920 || height > 1088;
+         let config = Config {
+-            width: ((size >> 16) & 0x3fff) as usize,
+-            height: (size & 0x3fff) as usize,
+-            frames_per_second: FRAMES_PER_SECOND,
+-            bitrate: BITRATE,
++            width,
++            height,
++            frames_per_second: if large && !fast { 24 } else { FRAMES_PER_SECOND },
++            bitrate: if fast { 50_000_000 } else { BITRATE },
+             max_qp: MAX_QP,
+             gop: GOP,
+-            level_idc: LEVEL_IDC,
++            level_idc: if fast { 52 } else if large { 51 } else { LEVEL_IDC },
+         };
+         config.validate()?;
+         if self.config.is_some_and(|old| old != config) {
+@@ -303,16 +343,26 @@
+                 Some(out)
+             }
+         };
+-        let length = config
+-            .width
+-            .checked_mul(config.height)
++        let length = source_width
++            .checked_mul(source_height)
+             .and_then(|n| n.checked_mul(2))
+             .ok_or("H.264 input size overflow")?;
+         if output.is_some() && main < end && out < main + length as u64 {
+             return Err("H.264 input frame overlaps bitstream output".into());
+         }
+         let packed = cx.ram_bytes(main, length)?;
+-        let planar = h264::planar_420(config.width, config.height, &packed)?;
++        // Check DMA bounds against the complete input above. Preserve chroma pairs.
++        let planar = if scope {
++            let left = (source_width - width) / 2;
++            let top = (source_height - height) / 2;
++            let mut crop = Vec::with_capacity(width * height * 2);
++            for row in packed.chunks_exact(source_width * 2).skip(top).take(height) {
++                crop.extend_from_slice(&row[left * 2..(left + width) * 2]);
++            }
++            h264::planar_420(width, height, &crop)?
++        } else {
++            h264::planar_420(width, height, &packed)?
++        };
+         let (payload, parameters) = match self.encode(cx, config, &planar, output, end) {
+             Ok(encoded) => encoded,
+             Err(error) => {
+@@ -342,7 +392,7 @@
+         end: u64,
+     ) -> Result<(Vec<u8>, Vec<u8>), String> {
+         if self.codec.is_none() {
+-            self.codec = Some(Codec::new(h264::Backend::Software, config, &self.history)?);
++            self.codec = Some(software_codec(config, &self.history, self.base == MOVIE_BASE && self.word(0xe78) == 1001)?);
+         }
+         let encoded = self.codec.as_mut().unwrap().encode(config, planar)?;
+         let (payload, parameters) = h264::transport_frame(&encoded, &self.parameter_sets)?;
+@@ -403,7 +453,7 @@
+             return Err("H.264 checkpoint blob sizes differ".into());
+         }
+         if state.words.iter().any(|(&offset, &value)| {
+-            offset & 3 != 0 || offset >= WINDOW || !Self::valid(offset) || value == 0
++            offset & 3 != 0 || offset >= WINDOW || !self.accepts(offset) || value == 0
+         }) {
+             return Err("H.264 checkpoint register differs".into());
+         }
+@@ -412,7 +462,7 @@
+                 || pending.payload_len == 0
+                 || pending.payload_len > MAX_OUTPUT as usize
+                 || pending.parameters_len > 128
+-                || pending.output.is_some_and(|output| output & 7 != 0)
++                || (self.base != MOVIE_BASE && pending.output.is_some_and(|output| output & 7 != 0))
+             {
+                 return Err("H.264 checkpoint pending frame differs".into());
+             }
+@@ -438,13 +488,16 @@
+ }
+ impl Device for Encoder {
+     fn name(&self) -> &'static str {
+-        "xpp-h264-encoder"
++        if self.base == MOVIE_BASE { "xpp-movie-avc" } else { "xpp-h264-encoder" }
+     }
+     fn read(&mut self, cx: &mut Cx<'_>, address: u64, size: u8) -> u64 {
+         let offset = address.wrapping_sub(self.base);
+-        if size != 4 || offset & 3 != 0 || offset >= WINDOW || !Self::valid(offset) {
++        if size != 4 || offset & 3 != 0 || offset >= WINDOW || !self.accepts(offset) {
+             cx.unmodeled();
+             return 0;
++        }
++        if self.base == MOVIE_BASE {
++            return u64::from(self.word(offset));
+         }
+         u64::from(match offset {
+             RESET => self.word(RESET) & !START | u32::from(self.ready()),
+@@ -463,8 +516,14 @@
+         let Ok(value) = u32::try_from(value) else {
+             return cx.unmodeled();
+         };
+-        if size != 4 || offset & 3 != 0 || offset >= WINDOW || !Self::valid(offset) {
++        if size != 4 || offset & 3 != 0 || offset >= WINDOW || !self.accepts(offset) {
+             return cx.unmodeled();
++        }
++        if self.base == MOVIE_BASE {
++            if let Err(error) = self.write_movie(cx, offset, value) {
++                cx.fail(error);
++            }
++            return;
+         }
+         match offset {
+             RESET => {
+@@ -541,6 +600,10 @@
+         self.output_bytes += pending.payload.len() as u64;
+         self.last_frame = pending.payload;
+         self.parameter_sets = pending.parameters.to_vec();
++        if self.base == MOVIE_BASE {
++            self.finish_movie(cx);
++            return;
++        }
+         if let Some(control) = self.words.get_mut(&CONTROL) {
+             *control &= !START;
+         }
+@@ -592,7 +655,7 @@
+         });
+         let history: Vec<Arc<[u8]>> = saved.blobs()[3..].to_vec();
+         let codec = match state.config {
+-            Some(config) => Some(Codec::new(h264::Backend::Software, config, &history)?),
++            Some(config) => Some(software_codec(config, &history, self.base == MOVIE_BASE && state.words.get(&0xe78) == Some(&1001))?),
+             None => None,
+         };
+         self.words = state.words;
+@@ -671,6 +734,104 @@
+             write(&mut d, h, BASE + offset, value);
+         }
+         d
++    }
++
++    #[cfg(feature = "cine-scope")]
++    #[test]
++    fn cine_scope_encodes_and_decodes_centered_uhd() {
++        for width in [3840usize, 4096] {
++            if cfg!(feature = "dci-60") && width == 4096 { continue; }
++            let left = (width-3824)/2;
++            let mut h = TestHost::new();
++            h.ram.resize(0x2000000, 0);
++            let mut d = configured(&mut h);
++            let mut pixels = vec![128; width * 2160 * 2];
++            for (i, pair) in pixels.chunks_exact_mut(4).enumerate() {
++                let x = (i % (width/2)) * 2;
++                let y = i / (width/2);
++                let v = if (left..left+3824).contains(&x) && (280..1880).contains(&y) { 190 } else { 24 };
++                pair[0] = v;
++                pair[1] = v;
++            }
++            h.ram_write(0x1000, &pixels).unwrap();
++            for (offset, value) in [
++                (SIZE, (width as u32) << 16 | 2160),
++                (OUTPUT, 0x1200000),
++                (OUTPUT_END, 0x1800000),
++                (OUTPUT_NEXT, 0x1210000),
++                (CONTROL, 0x10001),
++            ] {
++                write(&mut d, &mut h, BASE + offset, value);
++            }
++            advance(&mut d, &mut h, 10);
++            assert_eq!(d.save()["frames"], 1);
++            assert_eq!(d.save()["irq"], true);
++            let frame = d.diagnostic_buffer("last-frame").unwrap();
++            let mut decoder = h264::decode::Decoder::new_movie_bounded(&[], h264::decode::Bounds::UHD).unwrap();
++            let picture = decoder.decode_movie_unit(&frame).unwrap();
++            assert_eq!((picture.sequence.width, picture.sequence.height), (3824, 1600));
++            assert!(picture.i420[..3824 * 1600].iter().all(|&y| y.abs_diff(190) <= 5));
++            for pair in pixels.chunks_exact_mut(4) {
++                pair[..2].fill(89);
++            }
++            h.ram_write(0x1000, &pixels).unwrap();
++            write(&mut d, &mut h, BASE + CONTROL, 0x10001);
++            advance(&mut d, &mut h, 20);
++            let second = d.diagnostic_buffer("last-frame").unwrap();
++            assert_eq!(second[4] & 31, 1);
++            let picture = decoder.decode_movie_unit(second).unwrap();
++            assert_eq!((picture.sequence.width, picture.sequence.height), (3824, 1600));
++            assert!(picture.i420[..3824 * 1600].iter().all(|&y| y.abs_diff(89) <= 5));
++            assert_eq!(d.save()["frames"], 2);
++        }
++    }
++
++    #[cfg(feature = "dci-60")]
++    #[test]
++    fn dci_full_width_motion() {
++        let mut h = TestHost::new();
++        h.ram.resize(0x2000000, 0);
++        let mut d = configured(&mut h);
++        for (offset, value) in [
++            (SIZE, 4096 << 16 | 2160),
++            (OUTPUT, 0x1200000),
++            (OUTPUT_END, 0x1f00000),
++            (OUTPUT_NEXT, 0x1210000),
++        ] {
++            write(&mut d, &mut h, BASE + offset, value);
++        }
++        let mut decoder = h264::decode::Decoder::new_movie_bounded(&[], h264::decode::Bounds::UHD).unwrap();
++        let mut pixels = vec![128; 4096 * 2160 * 2];
++        for n in 0..60 {
++            let left = 160 + n * 48;
++            for (i, pair) in pixels.chunks_exact_mut(4).enumerate() {
++                let x = (i % 2048) * 2;
++                let y = i / 2048;
++                let v = if x < 64 || x >= 4032 { 200 }
++                    else if (left..left+128).contains(&x) { 228 }
++                    else { 36 + (((x + n*2)/20 ^ (y/18)) % 7) as u8 * 14 };
++                pair[0] = v;
++                pair[1] = v;
++            }
++            h.ram_write(0x1000, &pixels).unwrap();
++            let start = std::time::Instant::now();
++            write(&mut d, &mut h, BASE + CONTROL, 0x10001);
++            advance(&mut d, &mut h, 10 * (n as u64 + 1));
++            let micros = start.elapsed().as_micros();
++            let config = d.config.unwrap();
++            assert_eq!((config.frames_per_second, config.bitrate, config.level_idc), (60, 50_000_000, 52));
++            let frame = d.diagnostic_buffer("last-frame").unwrap();
++            if n == 0 { assert_eq!(frame[7], 52); }
++            let picture = decoder.decode_movie_unit(&frame).unwrap();
++            assert_eq!((picture.sequence.width, picture.sequence.height), (4096, 2160));
++            let row = &picture.i420[1080*4096..1081*4096];
++            for (x, v) in [(32, 200), (4064, 200), (left+64, 228)] {
++                assert!(row[x].abs_diff(v) < 25);
++            }
++            assert!(row[left-32] < 160 && row[left+160] < 160);
++            println!("DCI,{n},{micros},{}",frame.len());
++        }
++        assert_eq!(d.save()["frames"], 60);
+     }
+ 
+     #[test]
+@@ -931,3 +1092,7 @@
+         assert_eq!(read(&mut d, &mut h, BASE + STATUS), u64::from(READY));
+     }
+ }
++
++#[cfg(all(test,feature = "scope-60"))]
++#[path = "scope_motion.rs"]
++mod scope_motion;
+--- a/crates/emulator-xpp/src/imaging.rs
++++ b/crates/emulator-xpp/src/imaging.rs
+@@ -102,6 +102,10 @@
+ /// The raster programmed at the sensor DMA port, shared with its consumer.
+ #[derive(Default)]
+ pub(crate) struct ReadoutGeometry {
++    pub(crate) period: Option<u64>,
++    /// The next armed sensor line generator edge, in board ticks. A newly
++    /// enabled output cannot complete a frame before the sensor is clocked.
++    pub(crate) valid_from: u64,
+     destination: u64,
+     stride: u64,
+     lines: u64,
+@@ -186,9 +190,15 @@
+     /// Host RGB image (width, height, rows of red, green and blue bytes)
+     /// written instead of the virtual scene.
+     sensor_image: Option<(u64, u64, std::sync::Arc<[u8]>)>,
++    // Optional, declared test scene. Like a host image this is external
++    // input. It never reads the guest, the encoder, or a frame counter.
++    chart_origin: Option<(u64, u64)>,
+     /// How the board's picture becomes the camera's light, when it does.
+     daylight: Option<Arc<crate::picture::Daylight>>,
+     /// Opt-in register-bus frame log (see [`FrameRecord`]).
++    // Per-board lab input. Set only before any emulated activity.
++    scope_period: Option<u64>,
++    counter_clock: bool,
+     write_log: Option<Vec<FrameRecord>>,
+     write_log_sequence: u64,
+     integration: Option<Integration>,
+@@ -201,7 +211,65 @@
+     pub high: u16,
+     pub value: std::sync::Arc<std::sync::atomic::AtomicU32>,
+ }
++/// Opt-in experimental centered window, in sites of a declared 4096x2160
++/// active area. The timing law scales the existing model by active samples,
++/// without row blanking or sensor overhead. No physical sensor limit is implied.
++pub(crate) fn scope_origin(width: u64, lines: u64) -> Option<(u64, u64)> {
++    (cfg!(feature = "scope-60") && (width, lines) == (3824, 1600))
++        .then_some(((4096 - 3824) / 2, (2160 - 1600) / 2))
++}
++
+ impl Control {
++    #[cfg(feature="scope-60")]
++    pub fn lab_log_sensor_bus(&mut self)->Result<(),String> {
++        if self.write_log.is_none() {self.write_log=Some(Vec::new());}
++        Ok(())
++    }
++
++    fn scope_window(&self, r: Readout) -> bool {
++        let bytes = u64::from(self.word(r.offset + READOUT_STRIDE));
++        bytes.is_multiple_of(2) && scope_origin(bytes / 2, self.readout_lines(r)).is_some()
++    }
++    // The raster port has a line size in sites and a byte pitch. In
++    // streaming mode the controller stays armed as the next buffer is
++    // queued. Do not turn a still readout into a repeating transfer.
++    fn movie_stream(&self, r: Readout) -> bool {
++        let row = self.word(r.offset + 4) & 0xffff;
++        // Upper byte selects the DMA alignment scheme, not a stream flag.
++        // Only model the observed combinations. In particular a 3824-site
++        // DMA row is not a valid destination for a 3840-site readout.
++        let format = self.word(r.offset + 0x14) >> 24;
++        if self.counter_clock {
++            return self.word(r.offset + READOUT_STRIDE) == 2 * row && row != 0 &&
++                matches!(format,1|2) && self.word(r.offset + READOUT_ENABLE) & 0x1100 == 0x1100;
++        }
++        cfg!(feature = "scope-60")
++            && self.word(r.offset + READOUT_STRIDE) == 2 * row
++            && matches!((format, row, self.readout_lines(r)),
++                (2, 5248, 3016) | (1, 3824, 1600) | (2, 3840, 1600) | (2, 3968, 1666))
++    }
++    fn schedule(&self, r: Readout) -> (Option<u64>, u64) {
++        if self.counter_clock && self.movie_stream(r) {
++            // The command path validates timing at each arm. Reporting a
++            // disabled port here is also safe during reconfiguration.
++            return self.counter_schedule(r).map_or((None,0), |(period,ticks)| (Some(period),ticks));
++        }
++        if self.scope_window(r) {
++            // Application clock 54 MHz. Keep the original transfer time
++            // per native raster site, rounding the result up to a whole tick.
++            let transfer = (u128::from(r.ticks) * 3824 * 1600).div_ceil(6160 * 4072);
++            (Some(self.scope_period.unwrap_or(54_000_000 / 60)), transfer as u64)
++        } else if self.movie_stream(r) {
++            let compact = self.readout_lines(r) < 2000;
++            let fps = if compact { 60 } else { 24 };
++            let sites = u128::from(self.word(r.offset + READOUT_STRIDE) / 2) * u128::from(self.readout_lines(r));
++            let transfer = (u128::from(r.ticks) * sites).div_ceil(6160 * 4072);
++            (Some(54_000_000 / fps), transfer as u64)
++        } else {
++            (r.frame_period, r.ticks)
++        }
++    }
++
+     pub fn new(base: u64) -> Result<Self, String> {
+         if base & 0xfff != 0 {
+             return Err("Invalid X-Processor Pro imaging control base".into());
+@@ -218,11 +286,34 @@
+             sensor_frame: None,
+             readout_port: None,
+             sensor_image: None,
++            chart_origin: None,
+             daylight: None,
++            scope_period: None,
++            counter_clock: false,
+             write_log: None,
+             write_log_sequence: 0,
+             integration: None,
+         })
++    }
++    /// Limit the experimental 3824 x 1600 readout without changing the
++    /// preview clock, pixel dimensions or the requested rate in the movie.
++    #[cfg(feature = "scope-60")]
++    pub fn lab_scope_period(&mut self, ticks: u64) -> Result<(), String> {
++        if !(675_000..=5_400_000).contains(&ticks) || self.readout_due.is_some()
++            || !self.words.is_empty() || self.scope_period.is_some() || self.counter_clock {
++            return Err("Invalid experimental sensor period or board already running".into());
++        }
++        self.scope_period = Some(ticks);
++        Ok(())
++    }
++    /// Position a moving 3824 x 1600 optical chart on the raw mosaic. A
++    /// custom sensor image always takes precedence over this fixture.
++    pub fn set_motion_chart(&mut self, left: u64, top: u64) -> Result<(), String> {
++        if !cfg!(feature = "scope-60") || left > 8192 - 3824 || top > 8192 - 1600 {
++            return Err("Unsupported motion chart window".into());
++        }
++        self.chart_origin = Some((left, top));
++        Ok(())
+     }
+     /// A sensor readout unit at a channel offset.
+     pub fn with_readout(mut self, readout: Readout) -> Result<Self, String> {
+@@ -265,7 +356,18 @@
+     fn publish_readout_geometry(&self) {
+         if let (Some(port), Some(readout)) = (&self.readout_port, self.readout) {
+             let word = |offset| u64::from(self.word(readout.offset + offset));
++            let running = self.movie_stream(readout) && word(0) & 1 != 0;
++            let (period, duration) = if running { self.schedule(readout) } else { (None, 0) };
++            let period = if self.counter_clock && !running {
++                self.counter_period()
++            } else {period};
+             let geometry = ReadoutGeometry {
++                period,
++                valid_from: if running {
++                    self.readout_due.unwrap_or_default().saturating_sub(duration)
++                } else {
++                    0
++                },
+                 destination: word(READOUT_DESTINATION),
+                 stride: word(READOUT_STRIDE),
+                 lines: self.readout_lines(readout),
+@@ -346,6 +448,14 @@
+             return cx.fail("Unsupported sensor readout geometry");
+         }
+         let width = stride / 2;
++        let (left, top) = if self.movie_stream(r) {
++            (0, 0)
++        } else {
++            scope_origin(width, lines).unwrap_or((0, 0))
++        };
++        let full_width = width + 2 * left;
++        let full_height = lines + 2 * top;
++        let tile_phase = ((tile_phase.0 + top) % 6, (tile_phase.1 + left) % 6);
+         // A caller's host image comes first, then the board's picture, then
+         // the declared scene.
+         let picture = match self.sensor_image {
+@@ -365,22 +475,71 @@
+                 BLACK + ((linear * luminance).min(1.) * f64::from(WHITE - BLACK)).round() as u16
+             })
+             .collect();
+-        let mut line = vec![0; stride as usize];
++        let mut line = vec![0; 2 * width as usize];
++        let bars = self.movie_stream(r) && picture.as_ref().is_some_and(|(s, _)|
++            matches!(s.as_ref(), fujimod_emulator_imaging::frame::Scene::Bars));
++        let chart = self.chart_origin.filter(|_| bars);
++        let marker = if bars && chart.is_none() {
++            self.schedule(r).0.map(|period| 240 + (cx.now() / period * 47) % (width - 480))
++        } else { None };
+         let sample = |y: u64, line: &mut [u8], rgb: &dyn Fn(u64) -> [u8; 3]| {
+             let sites = &XTRANS[((y + tile_phase.0) % 6) as usize];
+             for (x, sample) in line.as_chunks_mut::<2>().0.iter_mut().enumerate() {
+                 let color = sites[(x + tile_phase.1 as usize) % 6] as usize;
+                 sample.copy_from_slice(&response[usize::from(rgb(x as u64)[color])].to_le_bytes());
+             }
+-        };
++            if let Some(x) = marker {
++                for value in line[2 * x as usize..2 * x as usize+160].as_chunks_mut::<2>().0 {
++                    value.copy_from_slice(&response[246].to_le_bytes());
++                }
++            }
++        };
++        if let Some((x0, y0)) = chart {
++            if width < x0 + 3824 || lines < y0 + 1600 {
++                return cx.fail("Sensor transfer smaller than declared motion chart");
++            }
++            // One position every 1/60 s of board time, independent of the
++            // movie clock. The four colored edges expose an incorrect crop.
++            // Extend the test chart's outermost colors into the guard sites.
++            let elapsed = (cx.now() / 900_000) % 600;
++            let frame = elapsed % 60;
++            let pos = 192 + frame * 52;
++            let slow = 116 + elapsed * 6;
++            for row in 0..lines {
++                let y = row.saturating_sub(y0).min(1599);
++                sample(row, &mut line, &|x| {
++                    let x = x.saturating_sub(x0).min(3823);
++                    if x < 96 { [255, 0, 0] }
++                    else if x >= 3728 { [0, 0, 255] }
++                    else if y < 64 { [0, 255, 0] }
++                    else if y >= 1536 { [255, 255, 0] }
++                    // A second index spans ten seconds so even a complete
++                    // repeated one-second GOP is visible in decoded pixels.
++                    else if (96..160).contains(&y) {
++                        if (slow..slow + 16).contains(&x) { [240; 3] } else { [24; 3] }
++                    }
++                    else if (pos..pos + 112).contains(&x) { [228; 3] }
++                    else { [32 + ((((x + 2 * frame) / 20) ^ (y / 18)) % 7) as u8 * 14; 3] }
++                });
++                if cx.ram_write(destination + row * stride, &line).is_err() {
++                    return cx.fail("Chart outside sensor RAM");
++                }
++            }
++            return;
++        }
+         if let Some((picture, _)) = picture {
+             let mut converted = Vec::new();
+             let written = fujimod_emulator_imaging::frame::render_rgb_lines(
+                 &picture,
+-                width as usize,
+-                lines as usize,
++                full_width as usize,
++                full_height as usize,
+                 |y, row| {
+                     let y = y as u64;
++                    if !(top..top + lines).contains(&y) {
++                        return Ok(());
++                    }
++                    let y = y - top;
++                    let row = &row[3 * left as usize..3 * (left + width) as usize];
+                     let row = match &self.daylight {
+                         Some(daylight) => {
+                             converted.clear();
+@@ -404,14 +563,19 @@
+             return;
+         }
+         let scene = fujimod_virtual_scene::Scene {
+-            width,
+-            height: lines,
++            width: full_width,
++            height: full_height,
+             frame: 0,
+         };
+         for y in 0..lines {
+             sample(y, &mut line, &|x| match &self.sensor_image {
+-                Some((w, h, image)) => bilinear(image, *w, *h, x, y, width, lines),
+-                None => fujimod_virtual_scene::rgb(scene, x, y),
++                Some((w, h, image)) if (*w, *h) == (full_width, full_height) => {
++                    let index = (3 * ((y + top) * full_width + x + left)) as usize;
++                    [image[index], image[index + 1], image[index + 2]]
++                }
++                Some((w, h, image)) =>
++                    bilinear(image, *w, *h, x + left, y + top, full_width, full_height),
++                None => fujimod_virtual_scene::rgb(scene, x + left, y + top),
+             });
+             if cx.ram_write(destination + y * stride, &line).is_err() {
+                 return cx.fail("Sensor readout buffer outside RAM");
+@@ -526,12 +690,43 @@
+                 }
+                 return;
+             }
+-            if offset == r.offset && value & 1 != 0 && self.readout_due.is_none() {
+-                let begin = match r.frame_period {
++            let start = offset == r.offset && value & 1 != 0;
++            if start && cfg!(feature = "scope-60")
++                && matches!(self.word(r.offset + 0x14) >> 24, 1 | 2)
++                && (self.word(r.offset + 4) & 0xffff) != 0
++                && self.readout_lines(r) == 1600
++                && self.word(r.offset + READOUT_STRIDE) < 2 * (self.word(r.offset + 4) & 0xffff)
++            {
++                return cx.fail("Sensor DMA row exceeds the programmed pitch");
++            }
++            let next = self.movie_stream(r) && offset == r.offset + READOUT_DESTINATION
++                && value != 0 && self.word(r.offset) & 1 != 0
++                && self.word(r.offset + READOUT_ENABLE) & READOUT_DONE != 0;
++            if self.movie_stream(r) && ((offset == r.offset && value & 1 == 0)
++                || (offset == r.offset + READOUT_ENABLE && value & READOUT_DONE == 0))
++            {
++                self.readout_due = None;
++            }
++            if (start || next) && self.readout_due.is_none() {
++                let (frame_period, ticks) = if self.counter_clock && self.movie_stream(r) {
++                    match self.counter_schedule(r) {
++                        Ok((period,duration)) => (Some(period),duration),
++                        Err(why) => return cx.fail(why),
++                    }
++                } else { self.schedule(r) };
++                let begin = match frame_period {
++                    // Do not finish the first capture before the generator
++                    // can leave its currently scheduled preview period.
++                    Some(period) if start && self.movie_stream(r) && !self.counter_clock => {
++                        let prior = r.frame_period.unwrap_or(period);
++                        (cx.now() / prior).checked_add(1)
++                            .and_then(|n| n.checked_mul(prior))
++                            .and_then(|n| n.div_ceil(period).checked_mul(period))
++                    }
+                     Some(period) => (cx.now() / period + 1).checked_mul(period),
+                     None => Some(cx.now()),
+                 };
+-                self.readout_due = begin.and_then(|at| at.checked_add(r.ticks));
++                self.readout_due = begin.and_then(|at| at.checked_add(ticks));
+                 if self.readout_due.is_none() {
+                     return cx.fail("Sensor readout deadline overflow");
+                 }
+@@ -561,9 +756,10 @@
+             self.words.insert(offset, value);
+         }
+         if self.readout.is_some_and(|r| {
++            (self.counter_clock && matches!(offset, SCAN_ENABLE|SCAN_V|SCAN_H|SCAN_MASK|COPY_V|COPY_H)) ||
+             matches!(
+                 offset.checked_sub(r.offset),
+-                Some(READOUT_DESTINATION | READOUT_STRIDE | READOUT_LINES)
++                Some(0 | 4 | 0x14 | READOUT_DESTINATION | READOUT_STRIDE | READOUT_LINES)
+             )
+         }) {
+             self.publish_readout_geometry();
+@@ -575,6 +771,10 @@
+             self.readout_due = None;
+             if let Some(tile_phase) = self.sensor_frame {
+                 self.write_frame(cx, r, tile_phase);
++            } else if self.scope_window(r) {
++                // An otherwise timing-only device uses a declared origin
++                // for this experimental geometry only.
++                self.write_frame(cx, r, (0, 0));
+             }
+             self.readout_status |= READOUT_DONE;
+             if self.word(r.offset + READOUT_ENABLE) & 1 != 0 {
+@@ -590,6 +790,15 @@
+     }
+     fn diagnostic_state(&self) -> Value {
+         let mut state = self.save();
++        if self.counter_clock {
++            state["counter_period"] = serde_json::json!(self.counter_period());
++            state["scan_pair"] = serde_json::json!(self.scan_pair());
++            state["scan_y"] = serde_json::json!(self.sensor_word(10));
++            state["active_lines"] = serde_json::json!(self.sensor_word(12));
++            if let Some(r) = self.readout {
++                state["dma_scan_ticks"] = serde_json::json!(self.counter_schedule(r).ok());
++            }
++        }
+         if let Some(log) = &self.write_log {
+             state["write_log"] = serde_json::to_value(log).unwrap_or(Value::Null);
+             state["write_log_sequence"] = Value::from(self.write_log_sequence);
+@@ -1132,3 +1341,154 @@
+         );
+     }
+ }
++
++// The 72 MHz oscillator is a board parameter, inferred from stock scan
++// periods and the 2.15 exposure calculations. The counters are the low
++// 14 bits of each pair. Register bit 31 enables the primary timing set.
++// Until a real logic trace is available this describes a virtual sensor.
++const LINE_HZ: u64 = 72_000_000;
++const BOARD_HZ: u64 = 54_000_000;
++const REF_LINES: u64 = 40;
++const FRAME_OVERHEAD: u64 = 104;
++const SENSOR_LINES: u64 = 4080;
++const SCAN_ENABLE: u64 = 0x1c4;
++const SCAN_V: u64 = 0x1d0;
++const SCAN_H: u64 = 0x1d4;
++const SCAN_MASK: u64 = 0x1d8;
++const COPY_V: u64 = 0x1dc;
++const COPY_H: u64 = 0x1e0;
++
++impl Control {
++    /// Select the paired frame and line counter model before power-on.
++    /// It has no frame-rate argument. The older external clock is exclusive.
++    #[cfg(feature = "scope-60")]
++    pub fn lab_counter_timing(&mut self) -> Result<(), String> {
++        if !self.words.is_empty() || !self.chip.is_empty() || self.readout_due.is_some()
++            || self.scope_period.is_some() || self.counter_clock {
++            return Err("The scan counters must be selected on an idle board".into());
++        }
++        self.counter_clock = true;
++        Ok(())
++    }
++
++    fn scan_pair(&self) -> Option<(u64, u64)> {
++        let v = self.word(SCAN_V);
++        let h = self.word(SCAN_H);
++        if self.word(SCAN_ENABLE) & 1 == 0 || self.word(SCAN_MASK) & 7 != 7
++            || v & (1 << 31) == 0 || (v & 0x7fff_ffff) != self.word(COPY_V)
++            || h != self.word(COPY_H) {
++            return None;
++        }
++        let vertical = u64::from(v & 0x3fff);
++        let horizontal = u64::from(h & 0x3fff);
++        (vertical > 0 && horizontal > 0).then_some((vertical, horizontal))
++    }
++    fn counter_period(&self) -> Option<u64> {
++        let (v, h) = self.scan_pair()?;
++        // The largest product of two 14-bit counters fits in u64 including
++        // the multiplier. A non-integral tick rounds to the next board tick.
++        let period = (v * h * BOARD_HZ).div_ceil(LINE_HZ);
++        (200_000..=54_000_000).contains(&period).then_some(period)
++    }
++    fn sensor_word(&self, address: u16) -> Option<u64> {
++        let lo = *self.chip.get(&(4, address))?;
++        let hi = *self.chip.get(&(4, address + 1))?;
++        Some(u64::from(u16::from_le_bytes([lo, hi])))
++    }
++    fn counter_schedule(&self, r: Readout) -> Result<(u64, u64), &'static str> {
++        let (v, h) = self.scan_pair().ok_or("Sensor scan counter pair is disabled or inconsistent")?;
++        let period = self.counter_period().ok_or("Sensor clock outside modeled range")?;
++        let start = self.sensor_word(10).ok_or("Sensor row origin was never programmed")?;
++        let count = self.sensor_word(12).ok_or("Sensor active lines were never programmed")?;
++        let first = u64::from(self.word(r.offset + READOUT_LINES) >> 16);
++        let end = first + self.readout_lines(r);
++        let x = u64::from(self.word(r.offset + 4) >> 16);
++        let width = u64::from(self.word(r.offset + 4) & 0xffff);
++        if self.chip.get(&(4, 0)).copied() != Some(8) {
++            return Err("Unsupported sensor sampling pattern for the full-resolution readout");
++        }
++        if count == 0 || start + count > SENSOR_LINES || v < count + FRAME_OVERHEAD {
++            return Err("Sensor active lines and frame overhead exceed the programmed scan");
++        }
++        if width == 0 || x + width > 6144 || end > REF_LINES + count {
++            return Err("Sensor DMA exceeds the programmed readout window");
++        }
++        if first < REF_LINES && !(first == 0 && end == count + REF_LINES) {
++            // Both a full readout with its leading rows and an interior
++            // crop are modeled. Partial leading rows have no validated law.
++            return Err("Unverified partial reference-row capture (X-H1 R4 froze near 00:02)");
++        }
++        // First scanline to the end of the DMA window. This is a line
++        // timing estimate. No inference from the requested movie rate,
++        // the encoder, UI, program counter or a private RAM location.
++        let duration = (end * h * BOARD_HZ).div_ceil(LINE_HZ);
++        if duration == 0 || duration >= period {
++            return Err("No time for sensor rearm");
++        }
++        Ok((period, duration))
++    }
++}
++
++#[cfg(all(test, feature = "scope-60"))]
++mod scan_tests {
++    use super::*;
++    fn test_control() -> (Control, Readout) {
++        let r = Readout {offset: 0xc0, irq: 98, ticks: 100, frame_period: Some(1_000_000)};
++        let mut s = Control::new(0xfff39000).unwrap().with_readout(r).unwrap();
++        s.lab_counter_timing().unwrap();
++        assert!(s.lab_scope_period(900_000).is_err());
++        s.words.extend([(SCAN_ENABLE,1),(SCAN_MASK,7),(0xc4,0x04800ef0),
++                        (0xc8,(56<<16)|1600),(0xd0,7648),(0xd4,0x01000000)]);
++        for (a, v) in [(0,8),(10,200),(11,4),(12,96),(13,6)] {
++            s.chip.insert((4,a), v);
++        }
++        (s,r)
++    }
++    fn pair(s: &mut Control, v: u32, h: u32) {
++        s.words.extend([(SCAN_V,0x80020000|v),(SCAN_H,0x1b0000|h),
++                        (COPY_V,0x20000|v),(COPY_H,0x1b0000|h)]);
++    }
++    #[test]
++    fn timing_is_independent_of_dma_size_and_requires_both_copies() {
++        let (mut s,r) = test_control();
++        assert!(s.counter_schedule(r).is_err());
++        for (v,h,p) in [(3750,800,2250000),(1820,660,900900),(1800,800,1080000),
++                        (3640,660,1801800),(3600,800,2160000),(1875,640,900000)] {
++            pair(&mut s,v,h);
++            assert_eq!(s.counter_schedule(r).unwrap().0,p);
++            s.words.insert(COPY_H, 0x1b0000 | (h + 1));
++            assert!(s.counter_schedule(r).is_err());
++        }
++        pair(&mut s,1820,660);
++        assert_eq!(s.counter_schedule(r),Ok((900900,819720)));
++        s.words.insert(0xc8,(64<<16)|1536);
++        assert_eq!(s.counter_schedule(r),Ok((900900,792000)));
++        s.words.remove(&SCAN_ENABLE);
++        assert!(s.counter_schedule(r).is_err());
++    }
++    #[test]
++    fn refuse_unvalidated_r4_register_combination_after_0002_hardware_freeze() {
++        // The owner reported a lockup at 00:02, activity light on.
++        // An emulator refusal is not a claim about the cause of the lockup.
++        let (mut s, r)=test_control();
++        pair(&mut s,3750,800);
++        for (a,v) in [(10,40),(11,2),(12,160),(13,11)] {s.chip.insert((4,a),v);}
++        s.words.insert(0xc8,1600);
++        assert!(s.counter_schedule(r).unwrap_err().contains("00:02"));
++        s.words.insert(0xc8,3016);
++        s.words.insert(0xc4,0x01cc1480);
++        assert_eq!(s.counter_schedule(r),Ok((2250000,1809600)));
++        pair(&mut s,1820,660);
++        assert!(s.counter_schedule(r).unwrap_err().contains("overhead"));
++    }
++    #[test]
++    fn truncated_sensor_window_cannot_drive_a_larger_readout() {
++        let (mut s,r)=test_control();
++        pair(&mut s,1820,660);
++        s.words.insert(0xc8,(80<<16)|1600);
++        assert!(s.counter_schedule(r).is_err());
++        s.words.insert(0xc8,(56<<16)|1600);
++        s.words.insert(0xc4,(4000<<16)|3824);
++        assert!(s.counter_schedule(r).is_err());
++    }
++}
+--- a/crates/emulator-xpp/src/lens.rs
++++ b/crates/emulator-xpp/src/lens.rs
+@@ -44,6 +44,10 @@
+ //! Commands the profile does not answer are answered with 0 and counted.
+ //! The lens's delays are declared inputs, not measurements; the lens samples
+ //! the power output once per declared poll period.
++#[cfg(feature = "xh1-focus-lab")]
++#[path = "focus.rs"]
++mod focus;
++
+ use crate::resets::ExternalLines;
+ use crate::serial::DiscoveryPort;
+ use fujimod_emulator_devices::{Cx, Device};
+@@ -155,6 +159,10 @@
+ #[derive(Clone, Default, Serialize, Deserialize)]
+ #[serde(deny_unknown_fields)]
+ struct Line {
++    #[cfg(feature = "xh1-focus-lab")]
++    focus: Option<focus::Focus>,
++    #[cfg(feature = "xh1-focus-lab")]
++    focus_until: Option<u64>,
+     powered: bool,
+     ready_at: Option<u64>,
+     release_at: Option<u64>,
+@@ -214,6 +222,8 @@
+ }
+ 
+ pub struct LensPort {
++    #[cfg(feature = "xh1-focus-lab")]
++    optics: Arc<Mutex<focus::Focus>>,
+     port: DiscoveryPort,
+     link: Arc<Mutex<Link>>,
+     line: Line,
+@@ -254,6 +264,8 @@
+             pins.set_input(wiring.ready.0, wiring.ready.1, true);
+         }
+         Ok(Self {
++            #[cfg(feature = "xh1-focus-lab")]
++            optics: Arc::new(Mutex::new(focus::Focus::default())),
+             port: DiscoveryPort::new(wiring.base)?,
+             link: link.link.clone(),
+             line: Line {
+@@ -267,6 +279,40 @@
+             lines,
+         })
+     }
++    // Opt in only from Model::Lens. The stabilizer also uses LensPort.
++    #[cfg(feature = "xh1-focus-lab")]
++    pub(crate) fn with_lab_focus(mut self) -> Self {
++        if self.wiring.base == focus::PORT {
++            self.line.focus = Some(focus::Focus::default());
++            let model = self.optics.clone();
++            fujimod_emulator_imaging::focus::attach_lens(
++                move |now| model.lock().unwrap_or_else(|e| e.into_inner()).at(now) as u16,
++                0, 4000, None,
++            );
++        }
++        self
++    }
++
++    #[cfg(feature = "xh1-focus-lab")]
++    fn lab_reply(&mut self, cx: &mut Cx<'_>, id: u32, payload: u16) -> Option<u16> {
++        if !self.line.powered || !self.line.released {
++            return None;
++        }
++        let axis = self.line.focus.as_mut()?;
++        let reply = axis.command(self.wiring.base, cx.now(), id, payload)?;
++        if id == 0x56 || id == 0x58 {
++            if id == 0x56 {
++                self.line.drives += 1;
++            }
++            *self.optics.lock().unwrap_or_else(|e| e.into_inner()) = *axis;
++            let until = axis.end();
++            self.line.focus_until = (until > cx.now()).then_some(until);
++            let idle = self.line.focus_until.is_none() && self.line.drive_until.is_none();
++            self.set_ready(cx, idle);
++        }
++        Some(reply)
++    }
++
+     fn set_ready(&mut self, cx: &mut Cx<'_>, high: bool) {
+         let (port, pin) = self.wiring.ready;
+         self.pins.lock().unwrap().set_input(port, pin, high);
+@@ -381,17 +427,21 @@
+             link.reply = 0;
+             if received != 0 {
+                 let id = command(received);
++                #[cfg(feature = "xh1-focus-lab")]
++                let dynamic = self.lab_reply(cx, id, (received >> 16) as u16);
++                #[cfg(not(feature = "xh1-focus-lab"))]
++                let dynamic: Option<u16> = None;
+                 if id == PAGE_SIZE {
+                     link.page_size = 1 << (received >> 27 & 0xf);
+-                } else if MOVES.contains(&id) && self.line.released {
++                } else if dynamic.is_none() && MOVES.contains(&id) && self.line.released {
+                     self.line.drives += 1;
+                     if self.line.drive_until.is_none() {
+                         self.set_ready(cx, false);
+                     }
+                     self.line.drive_until = cx.now().checked_add(self.timing.drive);
+                 }
+-                let data = match self.profile.replies.get(&id) {
+-                    Some(&data) => u32::from(data),
++                let data = match dynamic.or_else(|| self.profile.replies.get(&id).copied()) {
++                    Some(data) => u32::from(data),
+                     None => {
+                         *self.line.unknown.entry(id).or_default() += 1;
+                         0
+@@ -468,7 +518,13 @@
+                     self.line.ready_at = now.checked_add(self.timing.ready);
+                 }
+                 (false, true) => {
++                    #[cfg(feature = "xh1-focus-lab")]
++                    if self.line.focus.is_some() {
++                        *self.optics.lock().unwrap_or_else(|e| e.into_inner()) = focus::Focus::default();
++                    }
+                     self.line = Line {
++                        #[cfg(feature = "xh1-focus-lab")]
++                        focus: self.line.focus.map(|_| focus::Focus::default()),
+                         poll_at: self.line.poll_at,
+                         drives: self.line.drives,
+                         unknown: std::mem::take(&mut self.line.unknown),
+@@ -489,8 +545,24 @@
+             self.line.released = true;
+             self.set_ready(cx, true);
+         }
+-        if self.line.drive_until.is_some_and(|at| now >= at) {
++        #[cfg(feature = "xh1-focus-lab")]
++        if let Some(axis) = self.line.focus.as_mut() {
++            axis.advance(now);
++        }
++        let finished = self.line.drive_until.is_some_and(|at| now >= at);
++        if finished {
+             self.line.drive_until = None;
++        }
++        #[cfg(feature = "xh1-focus-lab")]
++        let finished = {
++            let focus_done = self.line.focus_until.is_some_and(|at| now >= at);
++            if focus_done {
++                self.line.focus_until = None;
++            }
++            (finished || focus_done) && self.line.focus_until.is_none()
++                && self.line.drive_until.is_none()
++        };
++        if finished {
+             self.set_ready(cx, true);
+         }
+     }
+@@ -502,6 +574,8 @@
+             self.line.ready_at,
+             self.line.release_at,
+             self.line.drive_until,
++            #[cfg(feature = "xh1-focus-lab")]
++            self.line.focus_until,
+         ]
+         .into_iter()
+         .flatten()
+@@ -525,6 +599,10 @@
+         self.check(&link, &line)?;
+         self.port.restore(&value["port"])?;
+         *self.link.lock().map_err(|_| "Lens link poisoned")? = link;
++        #[cfg(feature = "xh1-focus-lab")]
++        if let Some(axis) = line.focus {
++            *self.optics.lock().unwrap_or_else(|e| e.into_inner()) = axis;
++        }
+         self.line = line;
+         Ok(())
+     }
+@@ -557,6 +635,10 @@
+         let (link, line): (Link, Line) = saved.decode(self.name())?;
+         self.port.restore_checkpoint(&saved.children()[0])?;
+         *self.link.lock().map_err(|_| "Lens link poisoned")? = link;
++        #[cfg(feature = "xh1-focus-lab")]
++        if let Some(axis) = line.focus {
++            *self.optics.lock().unwrap_or_else(|e| e.into_inner()) = axis;
++        }
+         self.line = line;
+         Ok(())
+     }
+@@ -566,6 +648,17 @@
+ }
+ impl LensPort {
+     fn check(&self, link: &Link, line: &Line) -> Result<(), String> {
++        #[cfg(feature = "xh1-focus-lab")]
++        {
++            if line.focus.is_some() != self.line.focus.is_some()
++                || line.focus.is_some_and(|s| !s.valid())
++                || line.focus_until != line.focus.and_then(|s| {
++                    (s.position != s.target).then(|| s.end())
++                })
++            {
++                return Err("Invalid lab focus checkpoint".into());
++            }
++        }
+         if !line.poll_at.is_multiple_of(self.timing.poll) || link.page_size > 1 << 15 {
+             return Err("Invalid lens checkpoint".into());
+         }
+@@ -612,6 +705,34 @@
+         );
+         (port.unwrap(), pins)
+     }
++    #[cfg(feature = "xh1-focus-lab")]
++    #[test]
++    fn xh1_lab_position_is_clocked_and_replied_on_the_next_message() {
++        let (port, pins) = lens();
++        let mut port = port.with_lab_focus();
++        let mut h = TestHost::new();
++        let gpio = &mut fujimod_emulator_ip::socionext::gpio::Gpio::new(0xfff0_c000, pins.clone())
++            .unwrap();
++        write(gpio, &mut h, 0xfff0_c000 + 14 * 0x40 + 4, 0x0001_0001);
++        advance(&mut port, &mut h, 10);
++        advance(&mut port, &mut h, 110);
++        advance(&mut port, &mut h, 1110);
++        transfer(&mut port, &mut h, seal(2400 << 16 | 0x56 << 6));
++        transfer(&mut port, &mut h, seal(ACK | 0x56 << 6));
++        advance(&mut port, &mut h, 1110 + 5 * focus::TICKS_MS);
++        assert!(!pins.lock().unwrap().input(14, 1));
++        transfer(&mut port, &mut h, seal(0x21 << 6));
++        transfer(&mut port, &mut h, seal(ACK | 0x21 << 6));
++        let saved = port.save();
++        assert_eq!(saved["line"]["focus"]["position"], 2200);
++        assert_eq!(transfer(&mut port, &mut h, 0), seal(2200 << 16 | 0x21 << 6));
++        port.restore(&saved).unwrap();
++        assert_eq!(transfer(&mut port, &mut h, 0), seal(2200 << 16 | 0x21 << 6));
++        advance(&mut port, &mut h, 1110 + 10 * focus::TICKS_MS);
++        assert!(pins.lock().unwrap().input(14, 1));
++        assert_eq!(port.save()["line"]["focus"]["position"], 2400);
++    }
++
+     fn data(lens: &LensPort) -> LensLink {
+         LensLink {
+             base: lens.wiring.base,
+--- a/crates/emulator-xpp/src/picture.rs
++++ b/crates/emulator-xpp/src/picture.rs
+@@ -91,6 +91,8 @@
+ /// The board's picture and its luminance factor
+ /// ([`fujimod_emulator_imaging::frame::scene_luminance`]), when it shows one.
+ pub(crate) fn board_picture(cx: &Cx<'_>) -> Option<(Arc<Scene>, f64)> {
++    #[cfg(feature = "xh1-focus-lab")]
++    fujimod_emulator_imaging::focus::sample(cx.now(), fujimod_emulator_imaging::frame::focus_of(cx));
+     let scene = fujimod_emulator_imaging::frame::scene_of(cx)?;
+     Some((scene, fujimod_emulator_imaging::frame::scene_luminance(cx)))
+ }
+--- a/crates/emulator-xpp/src/resets.rs
++++ b/crates/emulator-xpp/src/resets.rs
+@@ -41,9 +41,11 @@
+ 
+ /// Register window size in bytes.
+ pub const WINDOW: u64 = 0x1000;
+-const WORDS: [u64; 26] = [
++// X-H1 movie mode performs a bit 9 clear/set pair at +0x2c0.
++// Retain the gate word; connected effects have not been established.
++const WORDS: [u64; 27] = [
+     0x08, 0x14, 0x1c, 0x20, 0x24, 0x6c, 0x70, 0x88, 0x8c, 0x9c, 0xc4, 0xcc, 0x100, 0x10c, 0x110,
+-    0x118, 0x11c, 0x200, 0x204, 0x208, 0x218, 0x21c, 0x220, 0x224, 0x228, 0x2c4,
++    0x118, 0x11c, 0x200, 0x204, 0x208, 0x218, 0x21c, 0x220, 0x224, 0x228, 0x2c0, 0x2c4,
+ ];
+ /// X-T2 4.41 (USB 3.0) start-up 0x157d41c also sets +0x11c bit 10 and drives a
+ /// request/acknowledge PHY register port: +0x110 bits 25:10 carry a 16-bit
+--- a/crates/emulator-xpp/src/sd.rs
++++ b/crates/emulator-xpp/src/sd.rs
+@@ -84,6 +84,23 @@
+     reset: Option<(crate::resets::ResetPulses, u64)>,
+ }
+ impl Controller {
++    /// Offline sensitivity input in microseconds per 512 bytes, on a
++    /// virtual 54 MHz X-H1. It describes no particular physical SD card.
++    #[cfg(feature="scope-60")]
++    pub fn lab_write_us(&mut self, us:u64) -> Result<(),String> {
++        use fujimod_emulator_ip::sdhci::latency::Latency;
++        let Bank::Memory(host)=&mut self.host else {return Err("Expected memory card".into());};
++        if !(1..=1024).contains(&us) || self.options.latency.is_some(){
++            return Err("Unexpected virtual card timing".into());
++        }
++        let offsets=Latency{seed:215, ticks_per_us:54,command_us:[5,5],read_access_us:[20,20],
++            read_block_us:[10,10],write_block_us:[us,us],write_busy_us:[150,150],
++            write_stall_permille:0,write_stall_us:[0,0],gc_permille:0,gc_us:[0,0],trace_us:0};
++        host.lab_set_latency(offsets.clone())?;
++        self.options.latency=Some(offsets);
++        Ok(())
++    }
++
+     pub fn new(
+         options: Options,
+         card: fujimod_emulator_devices::parts::sd_card::Card,
+--- a/crates/emulator-xpp/src/statistics.rs
++++ b/crates/emulator-xpp/src/statistics.rs
+@@ -389,6 +389,8 @@
+         let sums = self.scene?;
+         let (scene, luminance) = crate::picture::board_picture(cx)?;
+         let key = scene_key(Some(&scene));
++        #[cfg(feature = "xh1-focus-lab")]
++        let key = (key.0, key.1 ^ fujimod_emulator_imaging::focus::blur().to_bits());
+         let live = matches!(*scene, Scene::Live(_));
+         let mut cached = self.board_picture.lock().unwrap();
+         if let Some((_, picture)) = cached.as_ref().filter(|(at, _)| !live && *at == key) {
+@@ -396,7 +398,11 @@
+         }
+         const SIDE: u64 = 64;
+         let mut rgb = Vec::with_capacity((SIDE * SIDE * 3) as usize);
+-        fujimod_emulator_imaging::frame::render_sharp_rgb_lines(
++        #[cfg(feature = "xh1-focus-lab")]
++        use fujimod_emulator_imaging::frame::render_rgb_lines as render;
++        #[cfg(not(feature = "xh1-focus-lab"))]
++        use fujimod_emulator_imaging::frame::render_sharp_rgb_lines as render;
++        render(
+             &scene,
+             SIDE as usize,
+             SIDE as usize,
+--- a/crates/emulator-xpp/src/sync.rs
++++ b/crates/emulator-xpp/src/sync.rs
+@@ -49,6 +49,8 @@
+     enable: u32,
+     status: u32,
+     next: u64,
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    armed_period: Option<u64>,
+     /// Tick at which a cleared frame flag sets again.
+     settle: Option<u64>,
+     lines: [bool; 3],
+@@ -59,6 +61,7 @@
+     /// Line of each source that frames latch.
+     frame_lines: Vec<(usize, u32)>,
+     period: u64,
++    port: Option<crate::imaging::ReadoutPort>,
+     /// Bit 0 reads set again at once after a write clears it.
+     reads_set_after_clear: bool,
+     state: State,
+@@ -88,6 +91,7 @@
+             interrupts,
+             frame_lines,
+             period,
++            port: None,
+             reads_set_after_clear: false,
+             state: State {
+                 next: period,
+@@ -98,6 +102,10 @@
+     /// Bit 0 reads set again at once after a write clears it.
+     pub fn with_reads_set_after_clear(mut self, on: bool) -> Self {
+         self.reads_set_after_clear = on;
++        self
++    }
++    pub(crate) fn with_sensor(mut self, port: Option<crate::imaging::ReadoutPort>) -> Self {
++        self.port = port;
+         self
+     }
+     fn update_lines(&mut self, cx: &mut Cx<'_>) {
+@@ -172,14 +180,22 @@
+         if next > cx.now() {
+             return;
+         }
++        let period = self.port.as_ref().and_then(|p| p.lock().unwrap().period).unwrap_or(self.period);
++        // Relock the line generator to the capture clock before issuing
++        // another frame. A pending edge on the previous clock is stale.
++        self.state.armed_period = (period != self.period).then_some(period);
++        if !next.is_multiple_of(period) {
++            match (cx.now() / period).checked_add(1).and_then(|n| n.checked_mul(period)) {
++                Some(tick) => self.state.next = tick,
++                None => cx.fail("Frame sync deadline overflow"),
++            }
++            return;
++        }
+         *self.state.words.entry(0).or_default() |= FRAME;
+         for &(source, _) in &self.frame_lines {
+             self.state.status |= SOURCES[source];
+         }
+-        let frames = (cx.now() - next) / self.period + 1;
+-        match frames
+-            .checked_mul(self.period)
+-            .and_then(|step| next.checked_add(step))
++        match (cx.now() / period).checked_add(1).and_then(|n| n.checked_mul(period))
+         {
+             Some(at) => self.state.next = at,
+             None => cx.fail("Frame sync deadline overflow"),
+@@ -207,7 +223,11 @@
+ impl Generator {
+     fn check(&self, state: &State) -> Result<(), String> {
+         if state.next == 0
+-            || !state.next.is_multiple_of(self.period)
++            || match state.armed_period {
++                Some(p) => self.port.is_none() || !(200_000..=54_000_000).contains(&p) || !state.next.is_multiple_of(p),
++                None => !state.next.is_multiple_of(self.period)
++                    && !(self.port.is_some() && (state.next.is_multiple_of(2_250_000) || state.next.is_multiple_of(900_000))),
++            }
+             || state.words.keys().any(|o| o & 3 != 0 || *o > LAST_WORD)
+             || (0..SOURCES.len()).any(|source| {
+                 state.lines[source] && !self.frame_lines.iter().any(|(s, _)| *s == source)

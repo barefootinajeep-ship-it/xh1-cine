@@ -1,0 +1,22 @@
+{
+  "check_arm": {
+    "application_sha256": "96ed98165e75a1dec0e78b3b7f04a752f5ee14db5617b5039f6e5127c74e0411",
+    "isolation": {
+      "exact_bytes": 438440,
+      "exact_ranges": 14
+    },
+    "recorder": {
+      "comparisons": 29952,
+      "flag_sets": 32,
+      "presets": 8
+    },
+    "simulation_only": true,
+    "ui": {
+      "allowed_fps": 512,
+      "allowed_mbps": 512,
+      "confirm": 16128,
+      "display_resolution": 8,
+      "select_movie": 320
+    }
+  }
+}

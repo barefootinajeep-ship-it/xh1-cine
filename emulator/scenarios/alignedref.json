@@ -1,0 +1,8 @@
+{
+  "cost": 0,
+  "kind": "stock",
+  "lang": "en",
+  "period": 0,
+  "plan": "boot 9000 movie 4200 m 1500 m 1340 u 1350 p m 3550 p b 1900 movie 10180 p info=xpp-imaging-control info=xpp-sd dump=1d59240+40,1efe9e0+240,208bf2c+120,1fc1fd8+300,1f5c818+aa0,10ecf40+c0 allbus half 200 full 50 50 200 released 100 50 150 p info=xpp-imaging-control info=xpp-sd dump=1d59240+40,1efe9e0+240,208bf2c+120,1fc1fd8+300,1f5c818+aa0,10ecf40+c0 250 q dump=1d59240+40,1efe9e0+240,208bf2c+120,1fc1fd8+300,1f5c818+aa0,10ecf40+c0 250 q dump=1d59240+40,1efe9e0+240,208bf2c+120,1fc1fd8+300,1f5c818+aa0,10ecf40+c0 250 p dump=1d59240+40,1efe9e0+240,208bf2c+120,1fc1fd8+300,1f5c818+aa0,10ecf40+c0 half 150 full 240 released 750 q 2350 q p endbus info=xpp-imaging-control info=xpp-sd dump=1d59240+40,1efe9e0+240,208bf2c+120,1fc1fd8+300,1f5c818+aa0,10ecf40+c0 mov ",
+  "tool": "cine14"
+}

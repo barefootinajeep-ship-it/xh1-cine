@@ -1,0 +1,6 @@
+# Blank context lines in unified patches deliberately contain one space.
+*.patch text eol=lf -whitespace
+*.py text eol=lf
+*.S text eol=lf
+*.rs text eol=lf
+*.png binary

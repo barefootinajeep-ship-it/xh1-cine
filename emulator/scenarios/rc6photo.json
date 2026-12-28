@@ -1,0 +1,8 @@
+{
+  "cost": 0,
+  "kind": "rc6",
+  "lang": "en",
+  "period": 0,
+  "plan": "boot 9000 movie 4200 m 1500 m 1350 u 1350 u 1350 p r 1000 r 1000 u 1100 p m 3300 p m 1500 p d 1450 p b 2100 p m 1500 p d 1450 p r 1200 p u 1050 p d 1050 p r 1000 p u 1000 p d 1000 p m 3400 p b 1900 movie 4100 p m 1550 p m 1450 p u 1450 p b 2100 p m 1450 p u 1450 p m 3450 p b 1900 movie 4000 p",
+  "tool": "cine14"
+}
